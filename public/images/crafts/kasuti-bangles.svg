@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 720" role="img" aria-label="Handcrafted Kasuti Thread Bangles Set">
+  <rect width="600" height="720" fill="#F2EBE0"/>
+  <circle cx="300" cy="340" r="230" fill="#E8DAC6"/>
+  <g fill="none" stroke-width="26">
+    <circle cx="245" cy="330" r="105" stroke="#B85A3A"/>
+    <circle cx="345" cy="360" r="105" stroke="#1F3A5F"/>
+    <circle cx="290" cy="405" r="95" stroke="#2C5E3B"/>
+  </g>
+  <g fill="none" stroke="#F2D17B" stroke-width="5" stroke-dasharray="10 14">
+    <circle cx="245" cy="330" r="105"/>
+    <circle cx="345" cy="360" r="105"/>
+    <circle cx="290" cy="405" r="95"/>
+  </g>
+  <rect x="130" y="592" width="340" height="44" rx="22" fill="#2C5E3B"/>
+  <text x="300" y="620" text-anchor="middle" font-family="Georgia, serif" font-size="18" fill="#FAF6F0" letter-spacing="1.4">THREAD BANGLES · GIFT SETS</text>
+</svg>

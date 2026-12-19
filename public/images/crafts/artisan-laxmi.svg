@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" role="img" aria-label="Laxmi Kulkarni portrait">
+  <rect width="320" height="320" rx="160" fill="#E8DFD3"/>
+  <circle cx="160" cy="160" r="144" fill="#1F3A5F"/>
+  <!-- Shoulders / saree drape -->
+  <path d="M52 290 C68 225 110 202 160 202 C210 202 252 225 268 290Z" fill="#B85A3A"/>
+  <path d="M84 282 L212 204 L236 226 L122 298Z" fill="#D4A337" opacity="0.9"/>
+  <!-- Head & hair -->
+  <circle cx="160" cy="128" r="52" fill="#3B2316"/>
+  <circle cx="160" cy="136" r="44" fill="#D19A72"/>
+  <path d="M116 128 C120 88 200 88 204 128 C184 108 136 108 116 128Z" fill="#2A1810"/>
+  <!-- Bindi & gentle smile -->
+  <circle cx="160" cy="122" r="4" fill="#9E2A2B"/>
+  <circle cx="145" cy="136" r="3.5" fill="#2B1D14"/>
+  <circle cx="175" cy="136" r="3.5" fill="#2B1D14"/>
+  <path d="M148 156 Q160 166 172 156" fill="none" stroke="#6E3B27" stroke-width="3" stroke-linecap="round"/>
+</svg>

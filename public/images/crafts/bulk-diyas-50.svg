@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 720" role="img" aria-label="Festival Terracotta Diyas Bulk Pack">
+  <rect width="600" height="720" fill="#F4EDE2"/>
+  <rect x="44" y="44" width="512" height="632" rx="28" fill="#3A2319"/>
+  <g fill="#E39D25" opacity="0.2">
+    <circle cx="160" cy="210" r="64"/><circle cx="300" cy="210" r="64"/><circle cx="440" cy="210" r="64"/>
+    <circle cx="160" cy="360" r="64"/><circle cx="300" cy="360" r="64"/><circle cx="440" cy="360" r="64"/>
+    <circle cx="160" cy="500" r="64"/><circle cx="300" cy="500" r="64"/><circle cx="440" cy="500" r="64"/>
+  </g>
+  <g id="row">
+    <g transform="translate(160,215)"><ellipse cx="0" cy="22" rx="46" ry="14" fill="#C2613E"/><path d="M-46 22 C-34 50 34 50 46 22Z" fill="#9A4326"/><path d="M0 -24 C14 -2 12 14 0 20 C-12 14 -14 -2 0 -24Z" fill="#F2B43A"/></g>
+    <g transform="translate(300,215)"><ellipse cx="0" cy="22" rx="46" ry="14" fill="#C2613E"/><path d="M-46 22 C-34 50 34 50 46 22Z" fill="#9A4326"/><path d="M0 -24 C14 -2 12 14 0 20 C-12 14 -14 -2 0 -24Z" fill="#F2B43A"/></g>
+    <g transform="translate(440,215)"><ellipse cx="0" cy="22" rx="46" ry="14" fill="#C2613E"/><path d="M-46 22 C-34 50 34 50 46 22Z" fill="#9A4326"/><path d="M0 -24 C14 -2 12 14 0 20 C-12 14 -14 -2 0 -24Z" fill="#F2B43A"/></g>
+  </g>
+  <use href="#row" y="145"/>
+  <use href="#row" y="290"/>
+  <rect x="130" y="592" width="340" height="44" rx="22" fill="#C98A1A"/>
+  <text x="300" y="620" text-anchor="middle" font-family="Georgia, serif" font-size="18" font-weight="bold" fill="#2B1D14" letter-spacing="1.4">BULK EVENT DIYAS · 50+ PCS</text>
+</svg>

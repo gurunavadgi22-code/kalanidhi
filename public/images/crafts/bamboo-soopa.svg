@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 720" role="img" aria-label="Woven Bamboo Winnowing Tray Soopa">
+  <defs>
+    <pattern id="bw" width="24" height="24" patternUnits="userSpaceOnUse">
+      <rect width="24" height="24" fill="#D9B375"/>
+      <rect width="12" height="12" fill="#C49A58"/>
+      <rect x="12" y="12" width="12" height="12" fill="#C49A58"/>
+      <path d="M0 12h24M12 0v24" stroke="#8E6830" stroke-opacity="0.35" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="600" height="720" fill="#F2EBE0"/>
+  <circle cx="300" cy="360" r="230" fill="#E3D7C3"/>
+  <path d="M120 205 L480 205 L455 515 Q300 545 145 515Z" fill="url(#bw)" stroke="#8E6830" stroke-width="14" stroke-linejoin="round"/>
+  <path d="M145 515 L455 515" stroke="#7A5622" stroke-width="12"/>
+  <text x="300" y="634" text-anchor="middle" font-family="Georgia, serif" font-size="20" fill="#6B4432" letter-spacing="1.8">BAILHONGAL SOOPA</text>
+</svg>

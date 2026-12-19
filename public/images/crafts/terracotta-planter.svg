@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 720" role="img" aria-label="Hand-Painted Terracotta Wall Planter">
+  <rect width="600" height="720" fill="#F2EBE0"/>
+  <circle cx="300" cy="360" r="220" fill="#E6D9C6"/>
+  <!-- Plant leaves -->
+  <path d="M300 280 C250 180 180 165 170 190 C190 235 245 270 300 290Z" fill="#2C5E3B"/>
+  <path d="M300 280 C350 180 420 165 430 190 C410 235 355 270 300 290Z" fill="#3B7A4E"/>
+  <path d="M300 280 C280 140 315 120 322 140 C328 190 318 240 300 290Z" fill="#244E31"/>
+  <!-- Planter pot -->
+  <path d="M185 280 L415 280 L380 515 Q300 545 220 515Z" fill="#B85A3A"/>
+  <rect x="172" y="260" width="256" height="36" rx="14" fill="#9A4227"/>
+  <!-- Folk chalk band -->
+  <path d="M200 360 Q250 325 300 360 T400 360" fill="none" stroke="#FAF6F0" stroke-width="5"/>
+  <path d="M210 425 L390 425" stroke="#F2D17B" stroke-width="6"/>
+  <text x="300" y="636" text-anchor="middle" font-family="Georgia, serif" font-size="20" fill="#6B4432" letter-spacing="1.8">TERRACOTTA PLANTER</text>
+</svg>

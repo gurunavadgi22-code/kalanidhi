@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 720" role="img" aria-label="Maroon Zari Shahapur Festive Saree">
+  <defs>
+    <linearGradient id="bg2" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#7B2828"/>
+      <stop offset="100%" stop-color="#4A1215"/>
+    </linearGradient>
+    <pattern id="w2" width="14" height="14" patternUnits="userSpaceOnUse">
+      <path d="M0 7h14M7 0v14" stroke="#F6DFA2" stroke-opacity="0.08" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="600" height="720" fill="#F2EBE0"/>
+  <rect x="44" y="44" width="512" height="632" rx="28" fill="url(#bg2)"/>
+  <rect x="44" y="44" width="512" height="632" rx="28" fill="url(#w2)"/>
+  <rect x="44" y="92" width="512" height="14" fill="#D4A337"/>
+  <rect x="44" y="114" width="512" height="4" fill="#F2D17B"/>
+  <!-- Diagonal zari pallu bands -->
+  <g stroke="#E7BE60" stroke-width="6" opacity="0.8">
+    <line x1="80" y1="180" x2="520" y2="180"/>
+    <line x1="80" y1="210" x2="520" y2="210" stroke-width="2"/>
+    <line x1="80" y1="510" x2="520" y2="510"/>
+    <line x1="80" y1="536" x2="520" y2="536" stroke-width="14"/>
+    <line x1="80" y1="564" x2="520" y2="564" stroke-width="3"/>
+  </g>
+  <!-- Butti motifs -->
+  <g fill="#EFC96C">
+    <circle cx="150" cy="300" r="10"/><circle cx="300" cy="300" r="10"/><circle cx="450" cy="300" r="10"/>
+    <circle cx="225" cy="380" r="10"/><circle cx="375" cy="380" r="10"/>
+    <circle cx="150" cy="450" r="10"/><circle cx="300" cy="450" r="10"/><circle cx="450" cy="450" r="10"/>
+  </g>
+  <g fill="none" stroke="#F7E1A4" stroke-width="2">
+    <circle cx="150" cy="300" r="20"/><circle cx="300" cy="300" r="20"/><circle cx="450" cy="300" r="20"/>
+    <circle cx="225" cy="380" r="20"/><circle cx="375" cy="380" r="20"/>
+    <circle cx="150" cy="450" r="20"/><circle cx="300" cy="450" r="20"/><circle cx="450" cy="450" r="20"/>
+  </g>
+  <rect x="76" y="608" width="210" height="36" rx="18" fill="#FAF6F0" fill-opacity="0.14"/>
+  <text x="96" y="632" font-family="Georgia, serif" font-size="18" fill="#FAF6F0" letter-spacing="1.5">FESTIVE ZARI</text>
+</svg>

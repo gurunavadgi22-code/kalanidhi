@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 720" role="img" aria-label="Handwoven Bamboo Pendant Lampshade">
+  <rect width="600" height="720" fill="#2A2018"/>
+  <line x1="300" y1="0" x2="300" y2="175" stroke="#D9B375" stroke-width="8"/>
+  <circle cx="300" cy="370" r="190" fill="#F2B43A" opacity="0.22"/>
+  <path d="M225 175 L375 175 L465 455 Q300 490 135 455Z" fill="#C99A4E" opacity="0.92"/>
+  <g stroke="#4E3213" stroke-width="5" opacity="0.72">
+    <line x1="255" y1="175" x2="185" y2="466"/>
+    <line x1="300" y1="175" x2="300" y2="472"/>
+    <line x1="345" y1="175" x2="415" y2="466"/>
+    <path d="M180 280 Q300 310 420 280" fill="none"/>
+    <path d="M155 370 Q300 405 445 370" fill="none"/>
+  </g>
+  <ellipse cx="300" cy="455" rx="164" ry="26" fill="#FFE7A3" opacity="0.6"/>
+  <text x="300" y="632" text-anchor="middle" font-family="Georgia, serif" font-size="20" fill="#F2DFBE" letter-spacing="1.8">BAMBOO LAMPSHADE</text>
+</svg>

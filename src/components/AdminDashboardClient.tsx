@@ -1,0 +1,603 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import {
+  Activity,
+  ChevronLeft,
+  ChevronRight,
+  Database,
+  Lock,
+  LogOut,
+  Package,
+  RefreshCw,
+  ShoppingBag,
+  UserPlus,
+  Users,
+} from "lucide-react";
+
+type AdminTab = "artisans" | "products" | "enquiries" | "activity";
+
+interface AdminDashboardData {
+  storeStatus: "connected" | "local-fallback";
+  stats: {
+    totalArtisans: number;
+    totalProducts: number;
+    totalEnquiries: number;
+    singleEnquiries: number;
+    bulkEnquiries: number;
+    totalActivity: number;
+    newRegistrationsToday: number;
+  };
+  artisans: Array<{
+    id: string;
+    name: string;
+    phone: string;
+    place: string;
+    craft: string;
+    created_at?: string;
+  }>;
+  products: Array<{
+    id: string;
+    title_en: string;
+    artisan_name: string;
+    price_min: number;
+    price_max: number;
+    status: string;
+    created_at?: string;
+  }>;
+  enquiries: Array<{
+    id: string;
+    kind: "single" | "bulk";
+    phone: string;
+    product_title: string;
+    quantity: number | null;
+    status: string;
+    created_at: string;
+  }>;
+  activity: Array<{
+    id: string;
+    phone: string;
+    role: string;
+    event_type: string;
+    meta: Record<string, unknown> | null;
+    created_at: string;
+  }>;
+  error?: string;
+}
+
+const PAGE_SIZE = 20;
+
+function formatTimestamp(iso?: string): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString("en-IN", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Asia/Kolkata",
+  });
+}
+
+function formatMetaCompact(meta: Record<string, unknown> | null): string {
+  if (!meta) return "—";
+  const entries = Object.entries(meta);
+  if (entries.length === 0) return "—";
+  return entries.map(([k, v]) => `${k}: ${String(v)}`).join(", ");
+}
+
+function statusBadgeClass(status: string): string {
+  switch (status) {
+    case "published":
+    case "confirmed":
+      return "bg-[#2C5E3B]/15 text-[#2C5E3B]";
+    case "quoted":
+    case "product_published":
+      return "bg-[#1F3A5F]/15 text-[#1F3A5F]";
+    case "declined":
+      return "bg-red-100 text-red-700";
+    case "register":
+      return "bg-[#B85A3A]/15 text-[#974327]";
+    default:
+      return "bg-[#C98A1A]/20 text-[#7A5109]";
+  }
+}
+
+export function AdminDashboardClient({ initialAuthenticated }: { initialAuthenticated: boolean }) {
+  const [authenticated, setAuthenticated] = useState(initialAuthenticated);
+  const [passcode, setPasscode] = useState("");
+  const [authError, setAuthError] = useState("");
+  const [loggingIn, setLoggingIn] = useState(false);
+
+  const [data, setData] = useState<AdminDashboardData | null>(null);
+  const [loading, setLoading] = useState(initialAuthenticated);
+  const [loadError, setLoadError] = useState("");
+
+  const [activeTab, setActiveTab] = useState<AdminTab>("artisans");
+  const [page, setPage] = useState(1);
+
+  const fetchDashboard = useCallback(async () => {
+    setLoading(true);
+    setLoadError("");
+    try {
+      const res = await fetch("/api/admin/dashboard", { cache: "no-store" });
+      if (res.status === 401) {
+        setAuthenticated(false);
+        setData(null);
+        return;
+      }
+      if (!res.ok) {
+        const body = (await res.json().catch(() => ({}))) as { error?: string };
+        setLoadError(body.error || "Failed to load dashboard data.");
+        return;
+      }
+      const json = (await res.json()) as AdminDashboardData;
+      setData(json);
+    } catch {
+      setLoadError("Network error while loading dashboard.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (authenticated) {
+      void fetchDashboard();
+    }
+  }, [authenticated, fetchDashboard]);
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError("");
+    if (!passcode.trim()) {
+      setAuthError("Please enter the admin passcode.");
+      return;
+    }
+
+    setLoggingIn(true);
+    try {
+      const res = await fetch("/api/admin/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ passcode }),
+      });
+
+      if (!res.ok) {
+        const body = (await res.json().catch(() => ({}))) as { error?: string };
+        setAuthError(body.error || "Invalid admin passcode.");
+        return;
+      }
+
+      setPasscode("");
+      setAuthenticated(true);
+    } catch {
+      setAuthError("Unable to reach login server. Please try again.");
+    } finally {
+      setLoggingIn(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    await fetch("/api/admin/logout", { method: "POST" }).catch(() => {});
+    setAuthenticated(false);
+    setData(null);
+    setPasscode("");
+    setAuthError("");
+  };
+
+  const handleTabChange = (tab: AdminTab) => {
+    setActiveTab(tab);
+    setPage(1);
+  };
+
+  if (!authenticated) {
+    return (
+      <section className="mx-auto max-w-md py-8">
+        <div className="rounded-3xl border border-[#E5DACA] bg-white p-6 shadow-sm sm:p-8">
+          <div className="mb-5 flex items-center gap-3">
+            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#1F3A5F] text-white">
+              <Lock className="h-6 w-6" aria-hidden="true" />
+            </span>
+            <div>
+              <h1 className="font-[var(--font-fraunces)] text-2xl font-bold text-[#2B1D14]">
+                Kalanidhi Admin
+              </h1>
+              <p className="text-sm text-[#685547]">Enter admin passcode to continue.</p>
+            </div>
+          </div>
+
+          <form onSubmit={handleLogin} className="space-y-4">
+            <div>
+              <label
+                htmlFor="admin-passcode"
+                className="mb-1.5 block text-sm font-semibold text-[#2B1D14]"
+              >
+                Admin Passcode
+              </label>
+              <input
+                id="admin-passcode"
+                type="password"
+                autoComplete="current-password"
+                value={passcode}
+                onChange={(e) => setPasscode(e.target.value)}
+                placeholder="Enter passcode"
+                className="min-h-12 w-full rounded-2xl border border-[#E5DACA] bg-[#FAF6F0] px-4 text-base text-[#2B1D14]"
+              />
+            </div>
+
+            {authError && (
+              <p
+                role="alert"
+                className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-semibold text-red-700"
+              >
+                {authError}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={loggingIn}
+              className="min-h-12 w-full rounded-full bg-[#1F3A5F] px-6 text-base font-bold text-white shadow transition hover:opacity-95 disabled:opacity-60"
+            >
+              {loggingIn ? "Verifying..." : "Unlock Admin Dashboard"}
+            </button>
+          </form>
+
+          <p className="mt-4 text-xs text-[#685547]">
+            Read-only portal. OTPs, passwords, and tokens are never stored or displayed.
+          </p>
+        </div>
+      </section>
+    );
+  }
+
+  const totalRows =
+    activeTab === "artisans"
+      ? data?.artisans.length || 0
+      : activeTab === "products"
+        ? data?.products.length || 0
+        : activeTab === "enquiries"
+          ? data?.enquiries.length || 0
+          : data?.activity.length || 0;
+
+  const totalPages = Math.max(1, Math.ceil(totalRows / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const start = (safePage - 1) * PAGE_SIZE;
+  const end = start + PAGE_SIZE;
+
+  const tabs: Array<{ id: AdminTab; label: string; count: number }> = [
+    { id: "artisans", label: "Artisans", count: data?.artisans.length || 0 },
+    { id: "products", label: "Products", count: data?.products.length || 0 },
+    { id: "enquiries", label: "Buyers / Enquiries", count: data?.enquiries.length || 0 },
+    { id: "activity", label: "Activity Log", count: data?.activity.length || 0 },
+  ];
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <header className="flex flex-col gap-4 rounded-3xl border border-[#E5DACA] bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+        <div className="space-y-1.5">
+          <h1 className="font-[var(--font-fraunces)] text-3xl font-bold text-[#2B1D14]">
+            Kalanidhi Admin
+          </h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${
+                data?.storeStatus === "connected"
+                  ? "bg-[#2C5E3B]/15 text-[#2C5E3B]"
+                  : "bg-[#C98A1A]/20 text-[#7A5109]"
+              }`}
+            >
+              <Database className="h-3.5 w-3.5" aria-hidden="true" />
+              {data?.storeStatus === "connected"
+                ? "Supabase: connected"
+                : "Supabase: local fallback"}
+            </span>
+            <span className="text-xs font-medium text-[#685547]">
+              Read-only · 20 rows/page · Newest first
+            </span>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void fetchDashboard()}
+            disabled={loading}
+            className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#E5DACA] bg-[#FAF6F0] px-4 text-sm font-semibold text-[#2B1D14] transition hover:bg-[#EFE5D8] disabled:opacity-60"
+          >
+            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />
+            Refresh
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleLogout()}
+            className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#B85A3A] px-4 text-sm font-bold text-white transition hover:bg-[#974327]"
+          >
+            <LogOut className="h-4 w-4" aria-hidden="true" />
+            Logout
+          </button>
+        </div>
+      </header>
+
+      {(loadError || data?.error) && (
+        <div
+          role="alert"
+          className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700"
+        >
+          {loadError || `Database warning: ${data?.error}`}
+        </div>
+      )}
+
+      {/* 5 Stats Cards */}
+      <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" aria-label="Summary statistics">
+        <div className="rounded-3xl border border-[#E5DACA] bg-white p-4 shadow-sm">
+          <div className="flex items-center justify-between text-[#685547]">
+            <span className="text-xs font-semibold">Total Artisans</span>
+            <Users className="h-4 w-4 text-[#B85A3A]" aria-hidden="true" />
+          </div>
+          <p className="mt-2 text-3xl font-extrabold text-[#2B1D14]">
+            {loading && !data ? "…" : data?.stats.totalArtisans ?? 0}
+          </p>
+        </div>
+
+        <div className="rounded-3xl border border-[#E5DACA] bg-white p-4 shadow-sm">
+          <div className="flex items-center justify-between text-[#685547]">
+            <span className="text-xs font-semibold">Total Products</span>
+            <Package className="h-4 w-4 text-[#1F3A5F]" aria-hidden="true" />
+          </div>
+          <p className="mt-2 text-3xl font-extrabold text-[#2B1D14]">
+            {loading && !data ? "…" : data?.stats.totalProducts ?? 0}
+          </p>
+        </div>
+
+        <div className="rounded-3xl border border-[#E5DACA] bg-white p-4 shadow-sm">
+          <div className="flex items-center justify-between text-[#685547]">
+            <span className="text-xs font-semibold">Total Enquiries</span>
+            <ShoppingBag className="h-4 w-4 text-[#2C5E3B]" aria-hidden="true" />
+          </div>
+          <p className="mt-2 text-3xl font-extrabold text-[#2B1D14]">
+            {loading && !data ? "…" : data?.stats.totalEnquiries ?? 0}
+          </p>
+          {data && (
+            <p className="mt-0.5 text-[11px] font-medium text-[#685547]">
+              {data.stats.singleEnquiries} single · {data.stats.bulkEnquiries} bulk
+            </p>
+          )}
+        </div>
+
+        <div className="rounded-3xl border border-[#E5DACA] bg-white p-4 shadow-sm">
+          <div className="flex items-center justify-between text-[#685547]">
+            <span className="text-xs font-semibold">Activity Events</span>
+            <Activity className="h-4 w-4 text-[#C98A1A]" aria-hidden="true" />
+          </div>
+          <p className="mt-2 text-3xl font-extrabold text-[#2B1D14]">
+            {loading && !data ? "…" : data?.stats.totalActivity ?? 0}
+          </p>
+        </div>
+
+        <div className="col-span-2 rounded-3xl border border-[#E5DACA] bg-white p-4 shadow-sm sm:col-span-1">
+          <div className="flex items-center justify-between text-[#685547]">
+            <span className="text-xs font-semibold">New Registers Today</span>
+            <UserPlus className="h-4 w-4 text-[#B85A3A]" aria-hidden="true" />
+          </div>
+          <p className="mt-2 text-3xl font-extrabold text-[#2B1D14]">
+            {loading && !data ? "…" : data?.stats.newRegistrationsToday ?? 0}
+          </p>
+          <p className="mt-0.5 text-[11px] font-medium text-[#685547]">IST calendar day</p>
+        </div>
+      </section>
+
+      {/* Tabs */}
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Admin data tables">
+        {tabs.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === tab.id}
+            onClick={() => handleTabChange(tab.id)}
+            className={`inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-bold transition ${
+              activeTab === tab.id
+                ? "bg-[#1F3A5F] text-white"
+                : "border border-[#E5DACA] bg-white text-[#2B1D14] hover:bg-[#EFE5D8]"
+            }`}
+          >
+            <span>{tab.label}</span>
+            <span className="rounded-full bg-white/20 px-2 py-0.5 text-xs">{tab.count}</span>
+          </button>
+        ))}
+      </div>
+
+      {/* Read-only responsive table */}
+      <section className="overflow-hidden rounded-3xl border border-[#E5DACA] bg-white shadow-sm">
+        <div className="overflow-x-auto">
+          {loading && !data ? (
+            <div className="p-8 text-center text-sm text-[#685547]">Loading admin data…</div>
+          ) : activeTab === "artisans" ? (
+            <table className="w-full min-w-[640px] text-left text-sm">
+              <thead className="border-b border-[#E5DACA] bg-[#FAF6F0] text-xs font-bold uppercase tracking-wide text-[#685547]">
+                <tr>
+                  <th className="px-4 py-3">Name</th>
+                  <th className="px-4 py-3">Phone</th>
+                  <th className="px-4 py-3">Place</th>
+                  <th className="px-4 py-3">Craft</th>
+                  <th className="px-4 py-3">ID</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#EFE5D8]">
+                {(data?.artisans || []).slice(start, end).map((row) => (
+                  <tr key={row.id} className="hover:bg-[#FAF6F0]/60">
+                    <td className="px-4 py-3 font-semibold text-[#2B1D14]">{row.name}</td>
+                    <td className="px-4 py-3 font-mono text-xs text-[#2B1D14]">{row.phone}</td>
+                    <td className="px-4 py-3 text-[#685547]">{row.place}</td>
+                    <td className="px-4 py-3 text-[#2B1D14]">{row.craft}</td>
+                    <td className="px-4 py-3 font-mono text-xs text-[#685547]">{row.id}</td>
+                  </tr>
+                ))}
+                {(data?.artisans.length || 0) === 0 && (
+                  <tr>
+                    <td colSpan={5} className="px-4 py-8 text-center text-[#685547]">
+                      No artisans found.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          ) : activeTab === "products" ? (
+            <table className="w-full min-w-[640px] text-left text-sm">
+              <thead className="border-b border-[#E5DACA] bg-[#FAF6F0] text-xs font-bold uppercase tracking-wide text-[#685547]">
+                <tr>
+                  <th className="px-4 py-3">Title (EN)</th>
+                  <th className="px-4 py-3">Artisan</th>
+                  <th className="px-4 py-3">Price Range</th>
+                  <th className="px-4 py-3">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#EFE5D8]">
+                {(data?.products || []).slice(start, end).map((row) => (
+                  <tr key={row.id} className="hover:bg-[#FAF6F0]/60">
+                    <td className="px-4 py-3 font-semibold text-[#2B1D14]">{row.title_en}</td>
+                    <td className="px-4 py-3 text-[#685547]">{row.artisan_name}</td>
+                    <td className="px-4 py-3 font-semibold text-[#1F3A5F]">
+                      ₹{row.price_min.toLocaleString("en-IN")} – ₹{row.price_max.toLocaleString("en-IN")}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${statusBadgeClass(row.status)}`}
+                      >
+                        {row.status}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+                {(data?.products.length || 0) === 0 && (
+                  <tr>
+                    <td colSpan={4} className="px-4 py-8 text-center text-[#685547]">
+                      No products found.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          ) : activeTab === "enquiries" ? (
+            <table className="w-full min-w-[680px] text-left text-sm">
+              <thead className="border-b border-[#E5DACA] bg-[#FAF6F0] text-xs font-bold uppercase tracking-wide text-[#685547]">
+                <tr>
+                  <th className="px-4 py-3">Phone</th>
+                  <th className="px-4 py-3">Product</th>
+                  <th className="px-4 py-3">Type</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">Created At</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#EFE5D8]">
+                {(data?.enquiries || []).slice(start, end).map((row) => (
+                  <tr key={`${row.kind}-${row.id}`} className="hover:bg-[#FAF6F0]/60">
+                    <td className="px-4 py-3 font-mono text-xs text-[#2B1D14]">{row.phone}</td>
+                    <td className="px-4 py-3 font-semibold text-[#2B1D14]">{row.product_title}</td>
+                    <td className="px-4 py-3 text-xs font-semibold text-[#685547]">
+                      {row.kind === "bulk" ? `Bulk (${row.quantity ?? "—"})` : "Single"}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${statusBadgeClass(row.status)}`}
+                      >
+                        {row.status}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-xs text-[#685547]">
+                      {formatTimestamp(row.created_at)}
+                    </td>
+                  </tr>
+                ))}
+                {(data?.enquiries.length || 0) === 0 && (
+                  <tr>
+                    <td colSpan={5} className="px-4 py-8 text-center text-[#685547]">
+                      No enquiries found.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          ) : (
+            <table className="w-full min-w-[680px] text-left text-sm">
+              <thead className="border-b border-[#E5DACA] bg-[#FAF6F0] text-xs font-bold uppercase tracking-wide text-[#685547]">
+                <tr>
+                  <th className="px-4 py-3">Phone</th>
+                  <th className="px-4 py-3">Role</th>
+                  <th className="px-4 py-3">Event Type</th>
+                  <th className="px-4 py-3">Meta</th>
+                  <th className="px-4 py-3">Created At</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#EFE5D8]">
+                {(data?.activity || []).slice(start, end).map((row) => (
+                  <tr key={row.id} className="hover:bg-[#FAF6F0]/60">
+                    <td className="px-4 py-3 font-mono text-xs text-[#2B1D14]">
+                      {row.phone || "—"}
+                    </td>
+                    <td className="px-4 py-3 text-xs font-semibold capitalize text-[#685547]">
+                      {row.role}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${statusBadgeClass(row.event_type)}`}
+                      >
+                        {row.event_type}
+                      </span>
+                    </td>
+                    <td className="max-w-xs truncate px-4 py-3 font-mono text-xs text-[#685547]">
+                      {formatMetaCompact(row.meta)}
+                    </td>
+                    <td className="px-4 py-3 text-xs text-[#685547]">
+                      {formatTimestamp(row.created_at)}
+                    </td>
+                  </tr>
+                ))}
+                {(data?.activity.length || 0) === 0 && (
+                  <tr>
+                    <td colSpan={5} className="px-4 py-8 text-center text-[#685547]">
+                      No activity logged yet.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          )}
+        </div>
+
+        {/* Pagination */}
+        <div className="flex items-center justify-between border-t border-[#E5DACA] bg-[#FAF6F0] px-4 py-3 text-xs font-semibold text-[#685547]">
+          <span>
+            {totalRows === 0
+              ? "0 rows"
+              : `Showing ${start + 1}–${Math.min(end, totalRows)} of ${totalRows}`}
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={safePage <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="inline-flex min-h-9 items-center gap-1 rounded-full border border-[#E5DACA] bg-white px-3 text-[#2B1D14] disabled:opacity-40"
+            >
+              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+              Prev
+            </button>
+            <span className="px-1 text-[#2B1D14]">
+              Page {safePage} / {totalPages}
+            </span>
+            <button
+              type="button"
+              disabled={safePage >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              className="inline-flex min-h-9 items-center gap-1 rounded-full border border-[#E5DACA] bg-white px-3 text-[#2B1D14] disabled:opacity-40"
+            >
+              Next
+              <ChevronRight className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}

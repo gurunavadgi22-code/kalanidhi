@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 720" role="img" aria-label="Kasuti Hand-Embroidered Table Runner">
+  <rect width="600" height="720" fill="#F2EBE0"/>
+  <rect x="140" y="60" width="320" height="600" rx="18" fill="#1F3A5F"/>
+  <rect x="164" y="84" width="272" height="552" rx="10" fill="none" stroke="#FAF6F0" stroke-width="3" stroke-dasharray="10 8"/>
+  <!-- Kasuti geometric diamond stars -->
+  <g fill="none" stroke="#F2D17B" stroke-width="4">
+    <polygon points="300,150 355,215 300,280 245,215"/>
+    <polygon points="300,295 355,360 300,425 245,360"/>
+    <polygon points="300,440 355,505 300,570 245,505"/>
+  </g>
+  <g fill="#B85A3A">
+    <circle cx="300" cy="215" r="14"/><circle cx="300" cy="360" r="14"/><circle cx="300" cy="505" r="14"/>
+  </g>
+  <!-- Tassels -->
+  <g stroke="#B85A3A" stroke-width="6">
+    <line x1="180" y1="660" x2="180" y2="692"/>
+    <line x1="240" y1="660" x2="240" y2="692"/>
+    <line x1="300" y1="660" x2="300" y2="692"/>
+    <line x1="360" y1="660" x2="360" y2="692"/>
+    <line x1="420" y1="660" x2="420" y2="692"/>
+  </g>
+  <rect x="120" y="34" width="360" height="36" rx="18" fill="#C98A1A"/>
+  <text x="300" y="58" text-anchor="middle" font-family="Georgia, serif" font-size="16" font-weight="bold" fill="#2B1D14" letter-spacing="1.4">KASUTI RUNNER · BULK READY</text>
+</svg>

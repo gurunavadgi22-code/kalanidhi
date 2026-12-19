@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 720" role="img" aria-label="Indigo Shahapur Handloom Saree">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1E3A5F"/>
+      <stop offset="60%" stop-color="#152B48"/>
+      <stop offset="100%" stop-color="#0F1F35"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#D4A337"/>
+      <stop offset="50%" stop-color="#F2D17B"/>
+      <stop offset="100%" stop-color="#B98520"/>
+    </linearGradient>
+    <pattern id="weave" width="16" height="16" patternUnits="userSpaceOnUse">
+      <path d="M0 8h16M8 0v16" stroke="#FFFFFF" stroke-opacity="0.06" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="600" height="720" fill="#F2EBE0"/>
+  <rect x="44" y="44" width="512" height="632" rx="28" fill="url(#bg)"/>
+  <rect x="44" y="44" width="512" height="632" rx="28" fill="url(#weave)"/>
+  <!-- Drape folds -->
+  <path d="M44 190 Q240 130 556 210 L556 280 Q240 200 44 260Z" fill="#2A4D7A" opacity="0.55"/>
+  <path d="M44 350 Q280 290 556 365 L556 445 Q280 370 44 430Z" fill="#2A4D7A" opacity="0.45"/>
+  <!-- Topi Teni & Temple border motifs -->
+  <rect x="44" y="96" width="512" height="16" fill="url(#gold)"/>
+  <rect x="44" y="546" width="512" height="22" fill="url(#gold)"/>
+  <rect x="44" y="578" width="512" height="8" fill="#B85A3A"/>
+  <g fill="#F2D17B">
+    <polygon points="80,546 100,516 120,546"/>
+    <polygon points="140,546 160,516 180,546"/>
+    <polygon points="200,546 220,516 240,546"/>
+    <polygon points="260,546 280,516 300,546"/>
+    <polygon points="320,546 340,516 360,546"/>
+    <polygon points="380,546 400,516 420,546"/>
+    <polygon points="440,546 460,516 480,546"/>
+    <polygon points="500,546 520,516 540,546"/>
+  </g>
+  <!-- Woven diamond ikat accents -->
+  <g fill="none" stroke="#F2D17B" stroke-width="2" opacity="0.85">
+    <polygon points="170,280 190,305 170,330 150,305"/>
+    <polygon points="300,250 320,275 300,300 280,275"/>
+    <polygon points="430,285 450,310 430,335 410,310"/>
+    <polygon points="235,405 255,430 235,455 215,430"/>
+    <polygon points="365,405 385,430 365,455 345,430"/>
+  </g>
+  <g fill="#F2D17B">
+    <circle cx="170" cy="305" r="4"/>
+    <circle cx="300" cy="275" r="4"/>
+    <circle cx="430" cy="310" r="4"/>
+    <circle cx="235" cy="430" r="4"/>
+    <circle cx="365" cy="430" r="4"/>
+  </g>
+  <!-- Subtle label band -->
+  <rect x="76" y="608" width="214" height="36" rx="18" fill="#FAF6F0" fill-opacity="0.14"/>
+  <text x="96" y="632" font-family="Georgia, serif" font-size="18" fill="#FAF6F0" letter-spacing="1.5">SHAHAPUR LOOM</text>
+</svg>

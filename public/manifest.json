@@ -1,0 +1,17 @@
+{
+  "name": "Kalanidhi — Voice-First Artisan Marketplace",
+  "short_name": "Kalanidhi",
+  "description": "Kannada-first voice marketplace for Belagavi artisans",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FAF6F0",
+  "theme_color": "#B85A3A",
+  "lang": "kn-IN",
+  "icons": [
+    {
+      "src": "/images/crafts/indigo-saree.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

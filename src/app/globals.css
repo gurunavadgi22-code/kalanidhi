@@ -1,0 +1,56 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-cream: #FAF6F0;
+  --color-cream-dark: #F1E9DD;
+  --color-border-warm: #E5DACA;
+  --color-espresso: #2B1D14;
+  --color-umber: #685547;
+  --color-terracotta: #B85A3A;
+  --color-terracotta-dark: #974327;
+  --color-indigo-craft: #1F3A5F;
+  --color-forest: #2C5E3B;
+  --color-turmeric: #C98A1A;
+  --font-display: var(--font-fraunces), "Noto Sans Kannada", Georgia, serif;
+  --font-sans: var(--font-plus-jakarta), "Noto Sans Kannada", system-ui, sans-serif;
+}
+
+html,
+body {
+  background-color: #FAF6F0;
+  color: #2B1D14;
+  font-family: var(--font-plus-jakarta), "Noto Sans Kannada", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Subtle woven texture for hero header */
+.bg-loom-pattern {
+  background-color: #FAF6F0;
+  background-image:
+    radial-gradient(circle at 12% 20%, rgba(184, 90, 58, 0.08), transparent 42%),
+    radial-gradient(circle at 88% 12%, rgba(31, 58, 95, 0.08), transparent 40%),
+    linear-gradient(rgba(43, 29, 20, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(43, 29, 20, 0.025) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 28px 28px, 28px 28px;
+}
+
+@keyframes voicePulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(201, 138, 26, 0.55);
+  }
+  70% {
+    box-shadow: 0 0 0 18px rgba(201, 138, 26, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(201, 138, 26, 0);
+  }
+}
+
+.voice-pulse {
+  animation: voicePulse 1.5s infinite ease-out;
+}
+
+:focus-visible {
+  outline: 3px solid #C98A1A;
+  outline-offset: 2px;
+}
