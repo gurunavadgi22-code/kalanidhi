@@ -1,10 +1,48 @@
-export type LanguageCode = "kn-IN" | "en-IN";
+export type LanguageCode = "kn-IN" | "hi-IN" | "mr-IN" | "en-IN";
 
 export type ProductStatus = "draft" | "published";
 export type EnquiryStatus = "enquiry" | "confirmed";
 export type BulkEnquiryStatus = "enquiry" | "quoted" | "confirmed" | "declined";
 export type BulkUnit = "pieces" | "sets" | "meters";
+export type UserRole = "artisan" | "customer";
+export type OrderStatus =
+  | "placed"
+  | "confirmed"
+  | "shipped"
+  | "out_for_delivery"
+  | "delivered";
 export type ActivityRole = "artisan" | "buyer" | "admin";
+
+export interface AppUser {
+  id: string;
+  phone: string;
+  full_name: string;
+  role: UserRole;
+  created_at: string;
+}
+
+export interface Order {
+  id: string;
+  order_number: string;
+  product_id: string;
+  artisan_id: string;
+  customer_phone: string;
+  customer_name: string;
+  quantity: number;
+  total_amount: number;
+  status: OrderStatus;
+  delivery_address: string | null;
+  delivery_lat: number | null;
+  delivery_lng: number | null;
+  likely_delivery_date: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface OrderWithDetails extends Order {
+  product?: Product;
+  artisan?: Artisan;
+}
 export type ActivityEventType =
   | "register"
   | "login"
@@ -64,6 +102,13 @@ export interface Product {
   price_breakdown: PriceBreakdown;
   images: string[];
   status: ProductStatus;
+  material_cost?: number | null;
+  labour_hours?: number | null;
+  artisan_hourly_wage?: number | null;
+  artisan_cost_price?: number | null;
+  artisan_final_price?: number | null;
+  ai_suggested_price_min?: number | null;
+  ai_suggested_price_max?: number | null;
   created_at?: string;
 }
 

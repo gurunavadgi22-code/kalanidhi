@@ -137,18 +137,18 @@ export default function OnboardingPage() {
   return (
     <div className="mx-auto max-w-xl space-y-6">
       <div className="rounded-3xl border border-[#E5DACA] bg-white p-6 shadow-sm">
-        <h1 className="font-[var(--font-fraunces)] text-3xl font-bold text-[#2B1D14]">
+        <h1 className="font-display text-3xl font-bold text-[#2B1D14] sm:text-4xl">
           {copy.onboarding.title}
         </h1>
-        <p className="mt-2 text-sm text-[#685547]">{copy.onboarding.subtitle}</p>
-        <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-[#2C5E3B]/10 px-3 py-1 text-xs font-bold text-[#2C5E3B]">
-          <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+        <p className="mt-2 text-base leading-relaxed text-[#685547]">{copy.onboarding.subtitle}</p>
+        <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-[#2C5E3B]/10 px-3.5 py-1.5 text-xs font-bold text-[#2C5E3B]">
+          <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
           {copy.onboarding.demoOtpNote}
         </p>
       </div>
 
       {error && (
-        <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700">
+        <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700">
           {error}
         </div>
       )}
@@ -240,8 +240,8 @@ export default function OnboardingPage() {
               )}
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="space-y-1">
-                  <label htmlFor="onboard-name" className="block text-xs font-bold text-[#2B1D14]">
+                <div className="space-y-1.5">
+                  <label htmlFor="onboard-name" className="block text-sm font-bold text-[#2B1D14]">
                     {lang === "kn-IN" ? "ಹೆಸರು (Name)" : "Name"}
                   </label>
                   <input
@@ -250,7 +250,7 @@ export default function OnboardingPage() {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder={lang === "kn-IN" ? "ನಿಮ್ಮ ಹೆಸರು" : "Enter your name"}
-                    className="min-h-12 w-full rounded-xl border border-[#E5DACA] bg-white px-3 text-sm text-[#2B1D14]"
+                    className="min-h-12 w-full rounded-xl border border-[#E5DACA] bg-white px-3.5 text-base text-[#2B1D14]"
                   />
                   {hasParsed && !name.trim() && (
                     <p className="text-xs font-medium text-[#B85A3A]">
@@ -261,8 +261,8 @@ export default function OnboardingPage() {
                   )}
                 </div>
 
-                <div className="space-y-1">
-                  <label htmlFor="onboard-place" className="block text-xs font-bold text-[#2B1D14]">
+                <div className="space-y-1.5">
+                  <label htmlFor="onboard-place" className="block text-sm font-bold text-[#2B1D14]">
                     {lang === "kn-IN" ? "ಊರು (Place)" : "Place"}
                   </label>
                   <input
@@ -271,7 +271,7 @@ export default function OnboardingPage() {
                     value={place}
                     onChange={(e) => setPlace(e.target.value)}
                     placeholder={lang === "kn-IN" ? "ನಿಮ್ಮ ಊರು" : "Enter your village or city"}
-                    className="min-h-12 w-full rounded-xl border border-[#E5DACA] bg-white px-3 text-sm text-[#2B1D14]"
+                    className="min-h-12 w-full rounded-xl border border-[#E5DACA] bg-white px-3.5 text-base text-[#2B1D14]"
                   />
                   {hasParsed && !place.trim() && (
                     <p className="text-xs font-medium text-[#B85A3A]">
@@ -282,8 +282,8 @@ export default function OnboardingPage() {
                   )}
                 </div>
 
-                <div className="space-y-1 sm:col-span-2">
-                  <label htmlFor="onboard-craft" className="block text-xs font-bold text-[#2B1D14]">
+                <div className="space-y-1.5 sm:col-span-2">
+                  <label htmlFor="onboard-craft" className="block text-sm font-bold text-[#2B1D14]">
                     {lang === "kn-IN" ? "ಕಲೆ (Craft)" : "Craft"}
                   </label>
                   <input
@@ -294,7 +294,7 @@ export default function OnboardingPage() {
                     placeholder={
                       lang === "kn-IN" ? "ಉದಾ: ಕೈಮಗ್ಗ ಸೀರೆ, ಮಣ್ಣಿನ ಪಾತ್ರೆ" : "e.g. Handloom Sarees, Pottery"
                     }
-                    className="min-h-12 w-full rounded-xl border border-[#E5DACA] bg-white px-3 text-sm text-[#2B1D14]"
+                    className="min-h-12 w-full rounded-xl border border-[#E5DACA] bg-white px-3.5 text-base text-[#2B1D14]"
                   />
                   {hasParsed && !craft.trim() && (
                     <p className="text-xs font-medium text-[#B85A3A]">
@@ -332,7 +332,7 @@ export default function OnboardingPage() {
       {step === "done" && createdArtisan && (
         <div className="space-y-4 rounded-3xl border-2 border-[#2C5E3B] bg-white p-6 text-center shadow-sm">
           <CheckCircle2 className="mx-auto h-14 w-14 text-[#2C5E3B]" aria-hidden="true" />
-          <h2 className="font-[var(--font-fraunces)] text-2xl font-bold text-[#2B1D14]">
+          <h2 className="font-display text-2xl font-bold text-[#2B1D14]">
             {copy.onboarding.success}
           </h2>
           <p className="text-base font-semibold text-[#685547]">

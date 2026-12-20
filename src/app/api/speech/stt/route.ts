@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { LanguageCode } from "@/lib/types";
+import { isSupportedLanguage } from "@/lib/i18n/translations";
 import { transcribeWithFallback } from "@/lib/speech/manager";
 
 export const maxDuration = 60;
@@ -9,7 +10,7 @@ export async function POST(req: Request) {
     const formData = await req.formData();
     const audio = formData.get("audio");
     const rawLang = String(formData.get("languageCode") || "kn-IN");
-    const languageCode: LanguageCode = rawLang === "en-IN" ? "en-IN" : "kn-IN";
+    const languageCode: LanguageCode = isSupportedLanguage(rawLang) ? rawLang : "kn-IN";
 
     if (!(audio instanceof Blob) || audio.size === 0) {
       return NextResponse.json({ error: "Missing audio blob" }, { status: 400 });

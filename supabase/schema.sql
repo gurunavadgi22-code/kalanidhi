@@ -1,4 +1,4 @@
--- Kalanidhi v1 Supabase Schema (Free Tier Compatible)
+-- Kalaasetu v1 Supabase Schema (Free Tier Compatible)
 -- Run this once in the Supabase SQL Editor.
 
 create extension if not exists "pgcrypto";
@@ -39,6 +39,13 @@ create table if not exists public.products (
   price_breakdown jsonb not null default '{}'::jsonb,
   images jsonb not null default '[]'::jsonb,
   status text not null default 'published' check (status in ('draft', 'published')),
+  material_cost numeric,
+  labour_hours numeric,
+  artisan_hourly_wage numeric,
+  artisan_cost_price numeric,
+  artisan_final_price numeric,
+  ai_suggested_price_min numeric,
+  ai_suggested_price_max numeric,
   created_at timestamptz not null default now()
 );
 
@@ -76,6 +83,34 @@ create table if not exists public.activity_log (
   created_at timestamptz not null default now()
 );
 
+-- 7. Users (multi-role accounts: artisan | customer)
+create table if not exists public.users (
+  id uuid primary key default gen_random_uuid(),
+  phone text unique not null,
+  full_name text,
+  role text not null check (role in ('artisan', 'customer')),
+  created_at timestamptz not null default now()
+);
+
+-- 8. Orders (5-stage lifecycle: placed -> confirmed -> shipped -> out_for_delivery -> delivered)
+create table if not exists public.orders (
+  id uuid primary key default gen_random_uuid(),
+  order_number text not null,
+  product_id text not null references public.products(id) on delete cascade,
+  artisan_id text not null references public.artisans(id) on delete cascade,
+  customer_phone text not null,
+  customer_name text,
+  quantity integer not null default 1 check (quantity >= 1),
+  total_amount numeric not null default 0,
+  status text not null default 'placed' check (status in ('placed', 'confirmed', 'shipped', 'out_for_delivery', 'delivered')),
+  delivery_address text,
+  delivery_lat numeric,
+  delivery_lng numeric,
+  likely_delivery_date date,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
 -- Helpful indexes
 create index if not exists idx_products_artisan on public.products(artisan_id);
 create index if not exists idx_products_category on public.products(category);
@@ -87,6 +122,11 @@ create index if not exists idx_bulk_enquiries_artisan on public.bulk_enquiries(a
 create index if not exists idx_bulk_enquiries_buyer_phone on public.bulk_enquiries(buyer_phone);
 create index if not exists idx_activity_log_phone on public.activity_log(phone);
 create index if not exists idx_activity_log_created_at on public.activity_log(created_at desc);
+create index if not exists idx_users_phone on public.users(phone);
+create index if not exists idx_orders_customer_phone on public.orders(customer_phone);
+create index if not exists idx_orders_artisan_id on public.orders(artisan_id);
+create index if not exists idx_orders_status on public.orders(status);
+create index if not exists idx_orders_created_at on public.orders(created_at desc);
 
 -- Enable Row Level Security
 alter table public.categories enable row level security;
@@ -95,6 +135,8 @@ alter table public.products enable row level security;
 alter table public.enquiries enable row level security;
 alter table public.bulk_enquiries enable row level security;
 alter table public.activity_log enable row level security;
+alter table public.users enable row level security;
+alter table public.orders enable row level security;
 
 -- Public read policies (demo-friendly; tighten with auth.uid() when enabling real SMS OTP)
 create policy "Public read categories" on public.categories for select using (true);
@@ -112,3 +154,9 @@ create policy "Read bulk enquiries" on public.bulk_enquiries for select using (t
 create policy "Update bulk enquiry status" on public.bulk_enquiries for update using (true);
 create policy "Public insert activity log" on public.activity_log for insert with check (true);
 create policy "Public select activity log" on public.activity_log for select using (true);
+create policy "Public read users" on public.users for select using (true);
+create policy "Public insert users" on public.users for insert with check (true);
+create policy "Public update users" on public.users for update using (true);
+create policy "Public read orders" on public.orders for select using (true);
+create policy "Public insert orders" on public.orders for insert with check (true);
+create policy "Public update orders" on public.orders for update using (true);

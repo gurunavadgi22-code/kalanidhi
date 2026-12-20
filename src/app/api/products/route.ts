@@ -26,11 +26,24 @@ export async function POST(req: Request) {
       price_breakdown?: PriceBreakdown;
       images?: string[];
       status?: "draft" | "published";
+      material_cost?: number | null;
+      labour_hours?: number | null;
+      artisan_hourly_wage?: number | null;
+      artisan_cost_price?: number | null;
+      artisan_final_price?: number | null;
+      ai_suggested_price_min?: number | null;
+      ai_suggested_price_max?: number | null;
     };
 
     if (!body.title_en || !body.category) {
       return NextResponse.json({ error: "title_en and category are required." }, { status: 400 });
     }
+
+    const toNullableNum = (v: unknown): number | null => {
+      if (v === null || v === undefined || v === "") return null;
+      const n = Number(v);
+      return Number.isFinite(n) && n >= 0 ? n : null;
+    };
 
     const priceMin = Math.max(50, Math.round(Number(body.price_min) || 500));
     const priceMax = Math.max(priceMin, Math.round(Number(body.price_max) || priceMin + 200));
@@ -57,6 +70,13 @@ export async function POST(req: Request) {
           ? body.images
           : ["/images/crafts/indigo-saree.svg"],
       status: body.status === "draft" ? "draft" : "published",
+      material_cost: toNullableNum(body.material_cost),
+      labour_hours: toNullableNum(body.labour_hours),
+      artisan_hourly_wage: toNullableNum(body.artisan_hourly_wage),
+      artisan_cost_price: toNullableNum(body.artisan_cost_price),
+      artisan_final_price: toNullableNum(body.artisan_final_price),
+      ai_suggested_price_min: toNullableNum(body.ai_suggested_price_min),
+      ai_suggested_price_max: toNullableNum(body.ai_suggested_price_max),
     });
 
     if (product.status === "published") {

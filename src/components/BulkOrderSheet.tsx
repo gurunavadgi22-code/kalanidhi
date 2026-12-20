@@ -112,7 +112,7 @@ export function BulkOrderSheet({
               <Package className="h-3.5 w-3.5" aria-hidden="true" />
               {copy.product.bulkMinNote}
             </div>
-            <h2 className="font-[var(--font-fraunces)] text-2xl font-bold text-[#2B1D14]">
+            <h2 className="font-display text-2xl font-bold text-[#2B1D14]">
               {copy.product.bulkSheetTitle}
             </h2>
             <p className="text-sm font-semibold text-[#685547]">{title}</p>
@@ -158,7 +158,7 @@ export function BulkOrderSheet({
         ) : (
           <form onSubmit={handleSubmit} className="mt-5 space-y-4">
             {error && (
-              <p className="rounded-2xl border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">
+              <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">
                 {error}
               </p>
             )}
@@ -174,12 +174,12 @@ export function BulkOrderSheet({
                 </span>
               </div>
 
-              <div className="mt-3 flex items-center justify-between gap-2">
+              <div className="mt-3 flex items-center justify-between gap-1.5 sm:gap-2">
                 <button
                   type="button"
                   onClick={() => changeQty(-10)}
                   aria-label={`${copy.product.decreaseQty} 10`}
-                  className="flex h-13 min-w-13 items-center justify-center rounded-2xl border border-[#E5DACA] bg-[#FAF6F0] text-sm font-bold text-[#2B1D14]"
+                  className="flex h-12 min-w-12 items-center justify-center rounded-2xl border border-[#E5DACA] bg-[#FAF6F0] px-2 text-sm font-bold text-[#2B1D14]"
                 >
                   -10
                 </button>
@@ -187,14 +187,14 @@ export function BulkOrderSheet({
                   type="button"
                   onClick={() => changeQty(-1)}
                   aria-label={copy.product.decreaseQty}
-                  className="flex h-13 w-13 items-center justify-center rounded-2xl bg-[#1F3A5F] text-white"
+                  className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#1F3A5F] text-white"
                 >
                   <Minus className="h-5 w-5" />
                 </button>
 
                 <span
                   aria-live="polite"
-                  className="min-w-16 text-center text-3xl font-extrabold text-[#2B1D14]"
+                  className="min-w-12 text-center text-2xl font-extrabold text-[#2B1D14] sm:text-3xl"
                 >
                   {quantity}
                 </span>
@@ -203,7 +203,7 @@ export function BulkOrderSheet({
                   type="button"
                   onClick={() => changeQty(1)}
                   aria-label={copy.product.increaseQty}
-                  className="flex h-13 w-13 items-center justify-center rounded-2xl bg-[#1F3A5F] text-white"
+                  className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#1F3A5F] text-white"
                 >
                   <Plus className="h-5 w-5" />
                 </button>
@@ -211,7 +211,7 @@ export function BulkOrderSheet({
                   type="button"
                   onClick={() => changeQty(10)}
                   aria-label={`${copy.product.increaseQty} 10`}
-                  className="flex h-13 min-w-13 items-center justify-center rounded-2xl border border-[#E5DACA] bg-[#FAF6F0] text-sm font-bold text-[#2B1D14]"
+                  className="flex h-12 min-w-12 items-center justify-center rounded-2xl border border-[#E5DACA] bg-[#FAF6F0] px-2 text-sm font-bold text-[#2B1D14]"
                 >
                   +10
                 </button>
@@ -224,7 +224,7 @@ export function BulkOrderSheet({
                     key={u}
                     type="button"
                     onClick={() => setUnit(u)}
-                    className={`min-h-10 rounded-full px-4 text-xs font-bold transition ${
+                    className={`min-h-11 rounded-full px-4 text-sm font-bold transition ${
                       unit === u
                         ? "bg-[#B85A3A] text-white"
                         : "border border-[#E5DACA] bg-[#FAF6F0] text-[#2B1D14]"

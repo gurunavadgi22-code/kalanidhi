@@ -35,6 +35,78 @@ export default function SellPage() {
   const [publishedProduct, setPublishedProduct] = useState<Product | null>(null);
   const [error, setError] = useState("");
 
+  // Artisan Cost Price + AI Price Suggestion state
+  const [materialCost, setMaterialCost] = useState("900");
+  const [labourHours, setLabourHours] = useState("15");
+  const [hourlyWage, setHourlyWage] = useState("60");
+  const [suggestingPrice, setSuggestingPrice] = useState(false);
+  const [aiPriceSuggestion, setAiPriceSuggestion] = useState<{
+    min: number;
+    max: number;
+    explanation_en: string;
+    explanation_kn: string;
+    provider: string;
+  } | null>(null);
+  const [finalPrice, setFinalPrice] = useState("");
+
+  const computedCostPrice = Math.round(
+    (Math.max(0, Number(materialCost) || 0)) +
+      (Math.max(0, Number(labourHours) || 0) * Math.max(0, Number(hourlyWage) || 0))
+  );
+
+  const handleGetAiPriceSuggestion = async () => {
+    if (computedCostPrice <= 0) {
+      setError(
+        lang === "kn-IN"
+          ? "ದಯವಿಟ್ಟು ಸಾಮಗ್ರಿ ವೆಚ್ಚ ಅಥವಾ ಶ್ರಮ ಗಂಟೆಗಳನ್ನು ನಮೂದಿಸಿ."
+          : "Please enter material cost or labour hours and wage."
+      );
+      return;
+    }
+    setError("");
+    setSuggestingPrice(true);
+    try {
+      const res = await fetch("/api/ai/price-suggest", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          material_cost: Number(materialCost) || 0,
+          labour_hours: Number(labourHours) || 0,
+          wage: Number(hourlyWage) || 0,
+          category: catalog?.category || recognition?.category || "handloom-saree",
+        }),
+      });
+      const data = (await res.json()) as {
+        min?: number;
+        max?: number;
+        explanation_en?: string;
+        explanation_kn?: string;
+        provider?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.min || !data.max) {
+        setError(data.error || "Could not get AI price suggestion.");
+        return;
+      }
+      setAiPriceSuggestion({
+        min: data.min,
+        max: data.max,
+        explanation_en: data.explanation_en || "",
+        explanation_kn: data.explanation_kn || "",
+        provider: data.provider || "fallback",
+      });
+      const midpoint = Math.round((data.min + data.max) / 2 / 10) * 10;
+      setFinalPrice(String(midpoint));
+      void speak(
+        lang === "kn-IN"
+          ? `ಸಲಹೆ ಬೆಲೆ ${data.min} ರಿಂದ ${data.max} ರೂಪಾಯಿ.`
+          : `Suggested fair price range is ${data.min} to ${data.max} rupees.`
+      );
+    } finally {
+      setSuggestingPrice(false);
+    }
+  };
+
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -111,6 +183,12 @@ export default function SellPage() {
     setPublishing(true);
     setError("");
     try {
+      const parsedFinal = Number(finalPrice);
+      const effectiveFinal = Number.isFinite(parsedFinal) && parsedFinal > 0 ? Math.round(parsedFinal) : null;
+      const matNum = Math.max(0, Number(materialCost) || 0);
+      const hrsNum = Math.max(0, Number(labourHours) || 0);
+      const wageNum = Math.max(0, Number(hourlyWage) || 0);
+
       const res = await fetch("/api/products", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -121,11 +199,18 @@ export default function SellPage() {
           description_kn: catalog.description_kn,
           description_en: catalog.description_en,
           category: catalog.category,
-          price_min: catalog.price_min,
-          price_max: catalog.price_max,
+          price_min: aiPriceSuggestion ? aiPriceSuggestion.min : catalog.price_min,
+          price_max: aiPriceSuggestion ? aiPriceSuggestion.max : catalog.price_max,
           price_breakdown: catalog.price_breakdown,
           images: [imagePreview],
           status: "published",
+          material_cost: matNum > 0 ? matNum : null,
+          labour_hours: hrsNum > 0 ? hrsNum : null,
+          artisan_hourly_wage: wageNum > 0 ? wageNum : null,
+          artisan_cost_price: computedCostPrice > 0 ? computedCostPrice : null,
+          artisan_final_price: effectiveFinal,
+          ai_suggested_price_min: aiPriceSuggestion?.min ?? null,
+          ai_suggested_price_max: aiPriceSuggestion?.max ?? null,
         }),
       });
       const data = (await res.json()) as { product?: Product; error?: string };
@@ -173,7 +258,7 @@ export default function SellPage() {
     return (
       <div className="mx-auto max-w-xl space-y-5 rounded-3xl border-2 border-[#2C5E3B] bg-white p-8 text-center shadow-sm">
         <CheckCircle2 className="mx-auto h-16 w-16 text-[#2C5E3B]" aria-hidden="true" />
-        <h1 className="font-[var(--font-fraunces)] text-3xl font-bold text-[#2B1D14]">
+        <h1 className="font-display text-3xl font-bold text-[#2B1D14]">
           {copy.sell.publishedTitle}
         </h1>
         <p className="text-lg font-bold text-[#1F3A5F]">
@@ -210,14 +295,14 @@ export default function SellPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <header className="space-y-2">
-        <h1 className="font-[var(--font-fraunces)] text-3xl font-bold text-[#2B1D14]">
+        <h1 className="font-display text-3xl font-bold text-[#2B1D14] sm:text-4xl">
           {copy.sell.title}
         </h1>
-        <p className="text-base text-[#685547]">{copy.sell.subtitle}</p>
+        <p className="text-base leading-relaxed text-[#685547]">{copy.sell.subtitle}</p>
       </header>
 
       {error && (
-        <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700">
+        <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700">
           {error}
         </div>
       )}
@@ -349,10 +434,111 @@ export default function SellPage() {
           </div>
 
           <PriceBreakdownCard
-            priceMin={catalog.price_min}
-            priceMax={catalog.price_max}
+            priceMin={aiPriceSuggestion ? aiPriceSuggestion.min : catalog.price_min}
+            priceMax={aiPriceSuggestion ? aiPriceSuggestion.max : catalog.price_max}
             breakdown={catalog.price_breakdown}
+            artisanCostPrice={computedCostPrice > 0 ? computedCostPrice : null}
+            artisanFinalPrice={Number(finalPrice) > 0 ? Math.round(Number(finalPrice)) : null}
+            materialCost={Number(materialCost) > 0 ? Number(materialCost) : null}
+            labourHours={Number(labourHours) > 0 ? Number(labourHours) : null}
+            artisanHourlyWage={Number(hourlyWage) > 0 ? Number(hourlyWage) : null}
           />
+
+          {/* Artisan Cost Price + AI Price Suggestion */}
+          <div className="space-y-4 rounded-3xl border border-[#E5DACA] bg-[#FAF6F0] p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-base font-bold text-[#2B1D14]">
+                {lang === "kn-IN" ? "ನಿಮ್ಮ ವೆಚ್ಚ & ಬೆಲೆ" : "Your cost & price"}
+              </h3>
+              <span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-[#1F3A5F] border border-[#E5DACA]">
+                {lang === "kn-IN" ? "ನಿಮ್ಮ ವೆಚ್ಚದ ಬೆಲೆ" : "Your cost price"}: ₹
+                {computedCostPrice.toLocaleString("en-IN")}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <label className="space-y-1.5 text-sm font-bold text-[#2B1D14]">
+                <span>{lang === "kn-IN" ? "ಸಾಮಗ್ರಿ ವೆಚ್ಚ (₹)" : "Material cost (₹)"}</span>
+                <input
+                  type="number"
+                  min={0}
+                  value={materialCost}
+                  onChange={(e) => setMaterialCost(e.target.value)}
+                  className="min-h-12 w-full rounded-xl border border-[#E5DACA] bg-white px-3 text-base font-bold text-[#2B1D14]"
+                />
+              </label>
+
+              <label className="space-y-1.5 text-sm font-bold text-[#2B1D14]">
+                <span>{lang === "kn-IN" ? "ಶ್ರಮ ಗಂಟೆಗಳು" : "Labour hours"}</span>
+                <input
+                  type="number"
+                  min={0}
+                  value={labourHours}
+                  onChange={(e) => setLabourHours(e.target.value)}
+                  className="min-h-12 w-full rounded-xl border border-[#E5DACA] bg-white px-3 text-base font-bold text-[#2B1D14]"
+                />
+              </label>
+
+              <label className="space-y-1.5 text-sm font-bold text-[#2B1D14]">
+                <span>{lang === "kn-IN" ? "ನಿಮ್ಮ ಗಂಟೆಯ ಕೂಲಿ (₹)" : "Your hourly wage (₹)"}</span>
+                <input
+                  type="number"
+                  min={0}
+                  value={hourlyWage}
+                  onChange={(e) => setHourlyWage(e.target.value)}
+                  className="min-h-12 w-full rounded-xl border border-[#E5DACA] bg-white px-3 text-base font-bold text-[#2B1D14]"
+                />
+              </label>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => void handleGetAiPriceSuggestion()}
+              disabled={suggestingPrice}
+              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#1F3A5F] px-5 text-base font-bold text-white shadow disabled:opacity-60"
+            >
+              {suggestingPrice ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+              <span>
+                {lang === "kn-IN" ? "AI ಬೆಲೆ ಸಲಹೆ ಪಡೆಯಿರಿ" : "Get AI price suggestion"}
+              </span>
+            </button>
+
+            {aiPriceSuggestion && (
+              <div className="space-y-2 rounded-2xl border border-[#2C5E3B]/30 bg-[#EEF6F0] p-3.5 text-sm">
+                <p className="font-bold text-[#2C5E3B]">
+                  {lang === "kn-IN" ? "AI ಸಲಹೆ ಬೆಲೆ ಶ್ರೇಣಿ" : "AI suggested fair range"}: ₹
+                  {aiPriceSuggestion.min.toLocaleString("en-IN")} – ₹
+                  {aiPriceSuggestion.max.toLocaleString("en-IN")}{" "}
+                  <span className="text-xs font-medium opacity-75">({aiPriceSuggestion.provider})</span>
+                </p>
+                <p className="text-xs text-[#2B1D14]">
+                  {lang === "kn-IN"
+                    ? aiPriceSuggestion.explanation_kn
+                    : aiPriceSuggestion.explanation_en}
+                </p>
+              </div>
+            )}
+
+            <label className="block space-y-1.5 text-sm font-bold text-[#2B1D14]">
+              <span>
+                {lang === "kn-IN"
+                  ? "ಅಂತಿಮ ಬೆಲೆ (₹) — ಬೇಕಾದರೆ ಬದಲಾಯಿಸಿ"
+                  : "Final price (₹) — override if you prefer"}
+              </span>
+              <input
+                type="number"
+                min={0}
+                value={finalPrice}
+                onChange={(e) => setFinalPrice(e.target.value)}
+                placeholder={
+                  aiPriceSuggestion
+                    ? String(Math.round((aiPriceSuggestion.min + aiPriceSuggestion.max) / 2))
+                    : String(catalog.price_min)
+                }
+                className="min-h-12 w-full rounded-xl border-2 border-[#B85A3A]/50 bg-white px-4 text-lg font-extrabold text-[#2B1D14]"
+              />
+            </label>
+          </div>
 
           <div className="rounded-2xl border border-[#C98A1A]/40 bg-[#FFF8EB] p-4 space-y-3">
             <p className="text-sm font-bold text-[#2B1D14]">{copy.sell.confirmQuestion}</p>

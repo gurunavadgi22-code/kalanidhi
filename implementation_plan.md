@@ -1,4 +1,4 @@
-# Kalanidhi — V1 Implementation Plan (Zero-Budget Free-Tier Edition)
+# Kalaasetu — V1 Implementation Plan (Zero-Budget Free-Tier Edition)
 
 See full milestone details and architecture in this file.
 

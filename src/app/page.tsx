@@ -41,7 +41,7 @@ export default function HomePage() {
               {copy.hero.badge}
             </span>
 
-            <h1 className="font-[var(--font-fraunces)] text-4xl font-bold leading-tight text-[#2B1D14] sm:text-5xl">
+            <h1 className="font-display text-3xl font-bold leading-tight text-[#2B1D14] sm:text-5xl">
               {copy.tagline}
             </h1>
 
@@ -52,23 +52,24 @@ export default function HomePage() {
             <div className="flex flex-wrap gap-3 pt-1">
               <Link
                 href="/sell"
-                className="inline-flex min-h-14 items-center gap-2.5 rounded-full bg-[#B85A3A] px-7 py-3 text-base font-bold text-white shadow-md transition hover:bg-[#974327]"
+                className="inline-flex min-h-14 w-full items-center justify-center gap-2.5 rounded-full bg-[#B85A3A] px-7 py-3 text-base font-bold text-white shadow-md transition hover:bg-[#974327] sm:w-auto"
               >
-                <Mic className="h-5 w-5" aria-hidden="true" />
+                <Mic className="h-5 w-5 shrink-0" aria-hidden="true" />
                 <span>{copy.hero.speakCta}</span>
               </Link>
 
               <Link
                 href="/marketplace"
-                className="inline-flex min-h-14 items-center gap-2.5 rounded-full border-2 border-[#1F3A5F] bg-white px-7 py-3 text-base font-bold text-[#1F3A5F] transition hover:bg-[#1F3A5F] hover:text-white"
+                className="inline-flex min-h-14 w-full items-center justify-center gap-2.5 rounded-full border-2 border-[#1F3A5F] bg-white px-7 py-3 text-base font-bold text-[#1F3A5F] transition hover:bg-[#1F3A5F] hover:text-white sm:w-auto"
               >
-                <Store className="h-5 w-5" aria-hidden="true" />
+                <Store className="h-5 w-5 shrink-0" aria-hidden="true" />
                 <span>{copy.hero.browseCta}</span>
               </Link>
 
               <ReadAloudButton
                 text={`${copy.tagline} ${copy.subTagline} ${copy.hero.listenHint}`}
                 label={copy.home.readPage}
+                className="w-full sm:w-auto"
               />
             </div>
 
@@ -96,7 +97,7 @@ export default function HomePage() {
 
       {/* 3 Simple Steps */}
       <section className="space-y-4">
-        <h2 className="font-[var(--font-fraunces)] text-2xl font-bold text-[#2B1D14]">
+        <h2 className="font-display text-2xl font-bold text-[#2B1D14] sm:text-3xl">
           {copy.steps.heading}
         </h2>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -111,11 +112,11 @@ export default function HomePage() {
                 key={step.title}
                 className="flex flex-col gap-3 rounded-3xl border border-[#E5DACA] bg-white p-5 shadow-sm"
               >
-                <span className={`flex h-12 w-12 items-center justify-center rounded-2xl text-white ${step.color}`}>
+                <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-white ${step.color}`}>
                   <Icon className="h-6 w-6" aria-hidden="true" />
                 </span>
                 <h3 className="text-lg font-bold text-[#2B1D14]">{step.title}</h3>
-                <p className="text-sm text-[#685547]">{step.desc}</p>
+                <p className="text-base leading-relaxed text-[#685547]">{step.desc}</p>
               </div>
             );
           })}
@@ -124,26 +125,28 @@ export default function HomePage() {
 
       {/* Craft Category Chips */}
       <section className="space-y-4">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="font-[var(--font-fraunces)] text-2xl font-bold text-[#2B1D14]">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-display text-2xl font-bold text-[#2B1D14] sm:text-3xl">
             {copy.home.categoriesTitle}
           </h2>
           <button
             type="button"
             onClick={readCurrentPage}
-            className="text-sm font-bold text-[#B85A3A] underline-offset-4 hover:underline"
+            className="inline-flex min-h-11 items-center text-sm font-bold text-[#B85A3A] underline-offset-4 hover:underline"
           >
             {copy.home.readPage}
           </button>
         </div>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2 sm:grid-cols-4">
           {categories.map((cat) => (
             <Link
               key={cat.id}
               href={`/marketplace?category=${encodeURIComponent(cat.id)}`}
-              className="flex min-h-20 items-center justify-between rounded-2xl border border-[#E5DACA] bg-white p-4 font-bold text-[#2B1D14] shadow-sm transition hover:border-[#B85A3A] hover:bg-[#F5ECE0]"
+              className="flex min-h-20 min-w-0 items-center justify-between gap-2 rounded-2xl border border-[#E5DACA] bg-white p-4 font-bold text-[#2B1D14] shadow-sm transition hover:border-[#B85A3A] hover:bg-[#F5ECE0]"
             >
-              <span className="text-base">{lang === "kn-IN" ? cat.name_kn : cat.name_en}</span>
+              <span className="min-w-0 break-words text-base">
+                {lang === "kn-IN" ? cat.name_kn : cat.name_en}
+              </span>
               <ArrowRight className="h-4 w-4 shrink-0 text-[#B85A3A]" aria-hidden="true" />
             </Link>
           ))}
@@ -152,13 +155,13 @@ export default function HomePage() {
 
       {/* Featured Crafts */}
       <section className="space-y-4">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="font-[var(--font-fraunces)] text-2xl font-bold text-[#2B1D14]">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-display text-2xl font-bold text-[#2B1D14] sm:text-3xl">
             {copy.home.featuredTitle}
           </h2>
           <Link
             href="/marketplace"
-            className="inline-flex items-center gap-1 text-sm font-bold text-[#1F3A5F] hover:underline"
+            className="inline-flex min-h-11 items-center gap-1 text-sm font-bold text-[#1F3A5F] hover:underline"
           >
             {copy.home.seeAll}
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -173,7 +176,7 @@ export default function HomePage() {
 
       {/* Featured Belagavi Artisans */}
       <section className="space-y-4">
-        <h2 className="font-[var(--font-fraunces)] text-2xl font-bold text-[#2B1D14]">
+        <h2 className="font-display text-2xl font-bold text-[#2B1D14] sm:text-3xl">
           {copy.home.artisansTitle}
         </h2>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -181,21 +184,22 @@ export default function HomePage() {
             <Link
               key={artisan.id}
               href={`/artisan/${artisan.id}`}
-              className="flex items-center gap-4 rounded-3xl border border-[#E5DACA] bg-white p-5 shadow-sm transition hover:border-[#B85A3A]"
+              className="flex min-w-0 items-center gap-4 rounded-3xl border border-[#E5DACA] bg-white p-5 shadow-sm transition hover:border-[#B85A3A]"
             >
               <img
                 src={artisan.profile_photo_url}
                 alt={artisan.name}
-                className="h-20 w-20 rounded-full border-2 border-[#E5DACA] object-cover"
+                loading="lazy"
+                className="h-20 w-20 shrink-0 rounded-full border-2 border-[#E5DACA] object-cover"
               />
               <div className="min-w-0 flex-1">
-                <h3 className="text-lg font-bold text-[#2B1D14]">{artisan.name}</h3>
+                <h3 className="break-words text-lg font-bold text-[#2B1D14]">{artisan.name}</h3>
                 <p className="truncate text-sm font-semibold text-[#B85A3A]">{artisan.craft}</p>
-                <p className="text-xs text-[#685547]">
+                <p className="text-sm text-[#685547]">
                   {artisan.place} · {artisan.experience} {copy.artisan.experience}
                 </p>
               </div>
-              <ArrowRight className="h-5 w-5 text-[#685547]" aria-hidden="true" />
+              <ArrowRight className="h-5 w-5 shrink-0 text-[#685547]" aria-hidden="true" />
             </Link>
           ))}
         </div>

@@ -16,10 +16,15 @@ export async function playSpeech(text: string, lang: LanguageCode): Promise<"sar
   }
 
   try {
+    const safeLang: LanguageCode =
+      lang === "kn-IN" || lang === "hi-IN" || lang === "mr-IN" || lang === "en-IN"
+        ? lang
+        : "kn-IN";
+
     const res = await fetch("/api/speech/tts", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text, languageCode: lang }),
+      body: JSON.stringify({ text, languageCode: safeLang }),
     });
 
     const contentType = res.headers.get("content-type") || "";

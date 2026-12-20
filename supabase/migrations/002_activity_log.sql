@@ -1,4 +1,4 @@
--- Migration 002: Activity log table for Kalanidhi admin portal
+-- Migration 002: Activity log table for Kalaasetu admin portal
 -- Safe to run directly in the Supabase SQL Editor.
 
 create extension if not exists "pgcrypto";

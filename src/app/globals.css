@@ -15,12 +15,65 @@
   --font-sans: var(--font-plus-jakarta), "Noto Sans Kannada", system-ui, sans-serif;
 }
 
-html,
-body {
-  background-color: #FAF6F0;
-  color: #2B1D14;
-  font-family: var(--font-plus-jakarta), "Noto Sans Kannada", system-ui, sans-serif;
-  -webkit-font-smoothing: antialiased;
+@layer base {
+  html {
+    font-size: 16px;
+    -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
+  }
+
+  html,
+  body {
+    background-color: #FAF6F0;
+    color: #2B1D14;
+    font-family: var(--font-plus-jakarta), "Noto Sans Kannada", system-ui, sans-serif;
+    line-height: 1.55;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-fraunces), "Noto Sans Kannada", Georgia, serif;
+    overflow-wrap: break-word;
+    text-wrap: balance;
+  }
+
+  h1 {
+    line-height: 1.18;
+    letter-spacing: -0.015em;
+  }
+
+  h2 {
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+  }
+
+  h3 {
+    line-height: 1.32;
+  }
+
+  p,
+  li,
+  dt,
+  dd,
+  label,
+  button,
+  a {
+    overflow-wrap: break-word;
+  }
+
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+    line-height: 1.5;
+  }
+}
+
+.font-display {
+  font-family: var(--font-fraunces), "Noto Sans Kannada", Georgia, serif;
 }
 
 /* Subtle woven texture for hero header */

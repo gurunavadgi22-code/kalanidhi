@@ -7,9 +7,26 @@ import {
   getBrowserSpeechRecognition,
   getSpeechErrorMessage,
   getSupportedAudioMimeType,
+  isScriptMismatch,
   normalizeSpeechConfidence,
   type SpeechRecognitionLike,
 } from "@/lib/voice/browser-speech";
+import { getLanguageLabel } from "@/lib/i18n/translations";
+import type { LanguageCode } from "@/lib/types";
+
+const SPEAK_NOW_HINT: Record<LanguageCode, string> = {
+  "kn-IN": "ಮಾತನಾಡಿ... ನಿಲ್ಲಿಸಲು ಬಟನ್ ಒತ್ತಿ.",
+  "hi-IN": "बोलें... रोकने के लिए फिर से दबाएं।",
+  "mr-IN": "बोला... थांबण्यासाठी पुन्हा दाबा.",
+  "en-IN": "Speak now... tap again to stop.",
+};
+
+const MISMATCH_HINT: Record<LanguageCode, string> = {
+  "kn-IN": "ಬೇರೆ ಭಾಷೆ ಕೇಳಿಸಿತು — ಮೇಲಿನಿಂದ ಸರಿಯಾದ ಭಾಷೆ ಆಯ್ಕೆ ಮಾಡಿ.",
+  "hi-IN": "अलग भाषा सुनाई दी — कृपया ऊपर से सही भाषा चुनें।",
+  "mr-IN": "वेगळी भाषा ऐकू आली — कृपया वरून योग्य भाषा निवडा.",
+  "en-IN": "Spoken language seems different — switch language from the header if needed.",
+};
 
 interface AudioRecorderButtonProps {
   onTranscript: (result: {
@@ -100,7 +117,7 @@ export function AudioRecorderButton({
 
     if (combined) {
       setLiveText(combined);
-      setErrorMsg("");
+      setErrorMsg(isScriptMismatch(combined, lang) ? MISMATCH_HINT[lang] : "");
       onTranscript({
         text: combined,
         confidence: confidenceRef.current,
@@ -176,7 +193,7 @@ export function AudioRecorderButton({
           const text = (data.text || "").trim();
           if (text) {
             setLiveText(text);
-            setErrorMsg("");
+            setErrorMsg(isScriptMismatch(text, lang) ? MISMATCH_HINT[lang] : "");
             onTranscript({
               text,
               confidence: data.confidence ?? 0.85,
@@ -381,7 +398,7 @@ export function AudioRecorderButton({
 
       {recording && (
         <p className="max-w-sm rounded-xl border border-[#C98A1A]/40 bg-[#FFF8EB] px-3 py-1.5 text-xs font-medium text-[#2B1D14]">
-          {liveText || (lang === "kn-IN" ? "ಮಾತನಾಡಿ... ನಿಲ್ಲಿಸಲು ಬಟನ್ ಒತ್ತಿ." : "Speak now... tap again to stop.")}
+          {liveText || `${SPEAK_NOW_HINT[lang]} (${getLanguageLabel(lang)})`}
         </p>
       )}
 

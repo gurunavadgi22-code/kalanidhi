@@ -46,10 +46,10 @@ function MarketplaceContent() {
   return (
     <div className="space-y-6">
       <header className="space-y-2">
-        <h1 className="font-[var(--font-fraunces)] text-3xl font-bold text-[#2B1D14] sm:text-4xl">
+        <h1 className="font-display text-3xl font-bold text-[#2B1D14] sm:text-4xl">
           {copy.marketplace.title}
         </h1>
-        <p className="text-base text-[#685547]">{copy.marketplace.subtitle}</p>
+        <p className="text-base leading-relaxed text-[#685547]">{copy.marketplace.subtitle}</p>
       </header>
 
       {/* Search + voice search */}
@@ -82,10 +82,10 @@ function MarketplaceContent() {
         <button
           type="button"
           onClick={() => setCategory("all")}
-          className={`min-h-11 rounded-full px-5 text-sm font-bold transition ${
+          className={`min-h-12 rounded-full px-5 py-2 text-sm font-bold transition sm:text-base ${
             category === "all"
               ? "bg-[#2B1D14] text-[#FAF6F0]"
-              : "border border-[#E5DACA] bg-white text-[#2B1D14]"
+              : "border border-[#E5DACA] bg-white text-[#2B1D14] hover:border-[#B85A3A]"
           }`}
         >
           {copy.marketplace.allCategories}
@@ -95,10 +95,10 @@ function MarketplaceContent() {
             key={cat.id}
             type="button"
             onClick={() => setCategory(cat.id)}
-            className={`min-h-11 rounded-full px-5 text-sm font-bold transition ${
+            className={`min-h-12 rounded-full px-5 py-2 text-sm font-bold transition sm:text-base ${
               category === cat.id
                 ? "bg-[#B85A3A] text-white"
-                : "border border-[#E5DACA] bg-white text-[#2B1D14]"
+                : "border border-[#E5DACA] bg-white text-[#2B1D14] hover:border-[#B85A3A]"
             }`}
           >
             {lang === "kn-IN" ? cat.name_kn : cat.name_en}

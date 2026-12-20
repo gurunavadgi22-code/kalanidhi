@@ -50,7 +50,7 @@ export default function ArtisanProfilePage({
   }
 
   const shareUrl = typeof window !== "undefined" ? window.location.href : "";
-  const shareText = `${artisan.name} — ${artisan.craft} (${artisan.place}) on Kalanidhi`;
+  const shareText = `${artisan.name} — ${artisan.craft} (${artisan.place}) on Kalaasetu`;
 
   const handleShare = async () => {
     if (typeof navigator !== "undefined" && navigator.share) {
@@ -82,26 +82,27 @@ export default function ArtisanProfilePage({
           <img
             src={artisan.profile_photo_url}
             alt={artisan.name}
-            className="h-28 w-28 rounded-full border-4 border-[#F1E9DD] object-cover shadow"
+            loading="lazy"
+            className="h-28 w-28 shrink-0 rounded-full border-4 border-[#F1E9DD] object-cover shadow"
           />
-          <div className="flex-1 space-y-2">
-            <h1 className="font-[var(--font-fraunces)] text-3xl font-bold text-[#2B1D14]">
+          <div className="min-w-0 flex-1 space-y-2">
+            <h1 className="font-display text-3xl font-bold text-[#2B1D14] sm:text-4xl">
               {artisan.name}
             </h1>
             <p className="text-lg font-bold text-[#B85A3A]">{artisan.craft}</p>
             <div className="flex flex-wrap gap-3 text-sm text-[#685547]">
               <span className="inline-flex items-center gap-1.5">
-                <MapPin className="h-4 w-4 text-[#B85A3A]" />
+                <MapPin className="h-4 w-4 shrink-0 text-[#B85A3A]" aria-hidden="true" />
                 {artisan.place}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <Award className="h-4 w-4 text-[#2C5E3B]" />
+                <Award className="h-4 w-4 shrink-0 text-[#2C5E3B]" aria-hidden="true" />
                 {artisan.experience} {copy.artisan.experience}
               </span>
             </div>
-            <p className="flex items-start gap-1.5 text-sm text-[#2B1D14]">
-              <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[#C98A1A]" />
-              <span>
+            <p className="flex items-start gap-1.5 text-base leading-relaxed text-[#2B1D14]">
+              <Sparkles className="mt-1 h-4 w-4 shrink-0 text-[#C98A1A]" aria-hidden="true" />
+              <span className="min-w-0 break-words">
                 <strong>{copy.artisan.skills}:</strong> {artisan.skills}
               </span>
             </p>
@@ -119,7 +120,7 @@ export default function ArtisanProfilePage({
             {copied ? copy.artisan.copied : copy.artisan.shareProfile}
           </button>
           <a
-            href={buildWhatsAppLink(artisan.phone, `Hello ${artisan.name}, I saw your craft profile on Kalanidhi.`)}
+            href={buildWhatsAppLink(artisan.phone, `Hello ${artisan.name}, I saw your craft profile on Kalaasetu.`)}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex min-h-12 items-center gap-2 rounded-full bg-[#25D366] px-5 text-sm font-bold text-[#0F2A1A]"
@@ -131,7 +132,7 @@ export default function ArtisanProfilePage({
       </section>
 
       <section className="space-y-4">
-        <h2 className="font-[var(--font-fraunces)] text-2xl font-bold text-[#2B1D14]">
+        <h2 className="font-display text-2xl font-bold text-[#2B1D14] sm:text-3xl">
           {copy.artisan.productsTitle}
         </h2>
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">

@@ -5,7 +5,7 @@ import { AdminDashboardClient } from "@/components/AdminDashboardClient";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Kalanidhi Admin",
+  title: "Kalaasetu Admin",
   robots: { index: false, follow: false },
 };
 

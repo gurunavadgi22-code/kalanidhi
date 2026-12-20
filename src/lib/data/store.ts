@@ -5,6 +5,7 @@ import type {
   ActivityEventType,
   ActivityLogEntry,
   ActivityRole,
+  AppUser,
   Artisan,
   BulkEnquiry,
   BulkEnquiryStatus,
@@ -14,8 +15,12 @@ import type {
   Enquiry,
   EnquiryStatus,
   EnquiryWithProduct,
+  Order,
+  OrderStatus,
+  OrderWithDetails,
   Product,
   ProductWithArtisan,
+  UserRole,
 } from "@/lib/types";
 import {
   SEED_ARTISANS,
@@ -33,6 +38,8 @@ interface LocalDb {
   enquiries: Enquiry[];
   bulk_enquiries: BulkEnquiry[];
   activityLog: ActivityLogEntry[];
+  users: AppUser[];
+  orders: Order[];
 }
 
 const LOCAL_STORE_PATH = path.join(process.cwd(), ".kalanidhi-local-store.json");
@@ -45,6 +52,8 @@ function createSeedDb(): LocalDb {
     enquiries: structuredClone(SEED_ENQUIRIES),
     bulk_enquiries: structuredClone(SEED_BULK_ENQUIRIES),
     activityLog: [],
+    users: [],
+    orders: [],
   };
 }
 
@@ -59,6 +68,12 @@ function readLocalDb(): LocalDb {
         }
         if (!Array.isArray(parsed.activityLog)) {
           parsed.activityLog = [];
+        }
+        if (!Array.isArray(parsed.users)) {
+          parsed.users = [];
+        }
+        if (!Array.isArray(parsed.orders)) {
+          parsed.orders = [];
         }
         // Ensure newly added seed artisans/products are visible in older local stores
         const existingArtisanIds = new Set(parsed.artisans.map((a) => a.id));
@@ -245,7 +260,10 @@ export async function createProduct(input: Omit<Product, "id" | "created_at">): 
 
   const supabase = getSupabaseServerClient();
   if (supabase) {
-    const { data, error } = await supabase.from("products").insert(record).select().single();
+    const cleanPayload = Object.fromEntries(
+      Object.entries(record).filter(([, v]) => v !== undefined)
+    );
+    const { data, error } = await supabase.from("products").insert(cleanPayload).select().single();
     if (!error && data) return data as Product;
   }
 
@@ -257,6 +275,274 @@ export async function createProduct(input: Omit<Product, "id" | "created_at">): 
   db.products.unshift(record);
   writeLocalDb(db);
   return record;
+}
+
+export async function listProductsByArtisan(artisanId: string): Promise<Product[]> {
+  const supabase = getSupabaseServerClient();
+  if (supabase) {
+    const { data, error } = await supabase
+      .from("products")
+      .select("*")
+      .eq("artisan_id", artisanId)
+      .order("created_at", { ascending: false });
+    if (!error && data) return data as Product[];
+  }
+  return readLocalDb()
+    .products.filter((p) => p.artisan_id === artisanId)
+    .sort((a, b) => ((a.created_at || "") < (b.created_at || "") ? 1 : -1));
+}
+
+export async function findArtisanByPhoneOrName(phone: string, fullName?: string): Promise<Artisan | null> {
+  const cleanPhone = phone.replace(/\D/g, "").slice(-10);
+  const artisans = await listArtisans();
+  if (cleanPhone) {
+    const byPhone = artisans.find((a) => a.phone.replace(/\D/g, "").slice(-10) === cleanPhone);
+    if (byPhone) return byPhone;
+  }
+  if (fullName?.trim()) {
+    const target = fullName.trim().toLowerCase();
+    const byName = artisans.find((a) => a.name.trim().toLowerCase() === target);
+    if (byName) return byName;
+  }
+  return null;
+}
+
+// ── Users (multi-role auth) ──────────────────────────────────────────────
+
+export async function findUserByPhone(phone: string): Promise<AppUser | null> {
+  const cleanPhone = phone.replace(/\D/g, "").slice(-10);
+  if (!cleanPhone) return null;
+
+  const supabase = getSupabaseServerClient();
+  if (supabase) {
+    const { data, error } = await supabase
+      .from("users")
+      .select("*")
+      .eq("phone", cleanPhone)
+      .maybeSingle();
+    if (!error && data) return data as AppUser;
+    if (!error && !data) return null;
+  }
+
+  return (
+    readLocalDb().users.find((u) => u.phone.replace(/\D/g, "").slice(-10) === cleanPhone) || null
+  );
+}
+
+export async function createOrFindUser(input: {
+  phone: string;
+  full_name: string;
+  role: UserRole;
+}): Promise<{ user: AppUser; created: boolean }> {
+  const cleanPhone = input.phone.replace(/\D/g, "").slice(-10);
+  const existing = await findUserByPhone(cleanPhone);
+  if (existing) {
+    return { user: existing, created: false };
+  }
+
+  const record: AppUser = {
+    id: randomUUID(),
+    phone: cleanPhone,
+    full_name: input.full_name.trim(),
+    role: input.role,
+    created_at: new Date().toISOString(),
+  };
+
+  const supabase = getSupabaseServerClient();
+  if (supabase) {
+    const { data, error } = await supabase.from("users").insert(record).select().single();
+    if (!error && data) return { user: data as AppUser, created: true };
+  }
+
+  const db = readLocalDb();
+  db.users.unshift(record);
+  writeLocalDb(db);
+  return { user: record, created: true };
+}
+
+// ── Orders (5-stage lifecycle) ───────────────────────────────────────────
+
+function makeOrderNumber(): string {
+  const num = Math.floor(1000 + Math.random() * 9000);
+  return `KLN-${num}`;
+}
+
+function defaultLikelyDeliveryDate(): string {
+  const d = new Date();
+  d.setDate(d.getDate() + 5);
+  return d.toISOString().slice(0, 10);
+}
+
+function enrichOrderList(orders: Order[], products: Product[], artisans: Artisan[]): OrderWithDetails[] {
+  const productMap = new Map(products.map((p) => [p.id, p]));
+  const artisanMap = new Map(artisans.map((a) => [a.id, a]));
+  return orders.map((o) => ({
+    ...o,
+    quantity: Number(o.quantity) || 1,
+    total_amount: Number(o.total_amount) || 0,
+    delivery_lat: o.delivery_lat !== null && o.delivery_lat !== undefined ? Number(o.delivery_lat) : null,
+    delivery_lng: o.delivery_lng !== null && o.delivery_lng !== undefined ? Number(o.delivery_lng) : null,
+    product: productMap.get(o.product_id),
+    artisan: artisanMap.get(o.artisan_id),
+  }));
+}
+
+export async function createOrder(input: {
+  product_id: string;
+  customer_phone: string;
+  customer_name: string;
+  quantity: number;
+  delivery_address?: string | null;
+  delivery_lat?: number | null;
+  delivery_lng?: number | null;
+}): Promise<OrderWithDetails | null> {
+  const product = await getProductById(input.product_id);
+  if (!product) return null;
+
+  const qty = Math.max(1, Math.round(Number(input.quantity) || 1));
+  const unitPrice = Number(product.artisan_final_price ?? product.price_min) || 0;
+  const now = new Date().toISOString();
+
+  // Optional default Belagavi center coords only if explicitly passed; otherwise keep null
+  const lat =
+    typeof input.delivery_lat === "number" && Number.isFinite(input.delivery_lat)
+      ? input.delivery_lat
+      : null;
+  const lng =
+    typeof input.delivery_lng === "number" && Number.isFinite(input.delivery_lng)
+      ? input.delivery_lng
+      : null;
+
+  const record: Order = {
+    id: randomUUID(),
+    order_number: makeOrderNumber(),
+    product_id: product.id,
+    artisan_id: product.artisan_id,
+    customer_phone: input.customer_phone.replace(/\D/g, "").slice(-10),
+    customer_name: input.customer_name.trim() || "Customer",
+    quantity: qty,
+    total_amount: qty * unitPrice,
+    status: "placed",
+    delivery_address: input.delivery_address?.trim() || null,
+    delivery_lat: lat,
+    delivery_lng: lng,
+    likely_delivery_date: defaultLikelyDeliveryDate(),
+    created_at: now,
+    updated_at: now,
+  };
+
+  const supabase = getSupabaseServerClient();
+  if (supabase) {
+    const { data, error } = await supabase.from("orders").insert(record).select().single();
+    if (!error && data) {
+      return {
+        ...(data as Order),
+        quantity: Number((data as Order).quantity) || qty,
+        total_amount: Number((data as Order).total_amount) || record.total_amount,
+        product,
+        artisan: product.artisan,
+      };
+    }
+  }
+
+  const db = readLocalDb();
+  db.orders.unshift(record);
+  writeLocalDb(db);
+  return { ...record, product, artisan: product.artisan };
+}
+
+export async function getOrderById(id: string): Promise<OrderWithDetails | null> {
+  const supabase = getSupabaseServerClient();
+  if (supabase) {
+    const { data: order, error } = await supabase
+      .from("orders")
+      .select("*")
+      .eq("id", id)
+      .maybeSingle();
+    if (!error && order) {
+      const [{ data: product }, { data: artisan }] = await Promise.all([
+        supabase.from("products").select("*").eq("id", order.product_id).maybeSingle(),
+        supabase.from("artisans").select("*").eq("id", order.artisan_id).maybeSingle(),
+      ]);
+      return enrichOrderList(
+        [order as Order],
+        product ? [product as Product] : [],
+        artisan ? [artisan as Artisan] : []
+      )[0];
+    }
+  }
+
+  const db = readLocalDb();
+  const found = db.orders.find((o) => o.id === id);
+  if (!found) return null;
+  return enrichOrderList([found], db.products, db.artisans)[0];
+}
+
+export async function listOrders(filters?: {
+  customer_phone?: string;
+  artisan_id?: string;
+}): Promise<OrderWithDetails[]> {
+  let orders: Order[] = [];
+  let products: Product[] = [];
+  let artisans: Artisan[] = [];
+
+  const supabase = getSupabaseServerClient();
+  if (supabase) {
+    let q = supabase.from("orders").select("*").order("created_at", { ascending: false });
+    if (filters?.customer_phone) {
+      q = q.eq("customer_phone", filters.customer_phone.replace(/\D/g, "").slice(-10));
+    }
+    if (filters?.artisan_id) {
+      q = q.eq("artisan_id", filters.artisan_id);
+    }
+    const [oRes, pRes, aRes] = await Promise.all([
+      q,
+      supabase.from("products").select("*"),
+      supabase.from("artisans").select("*"),
+    ]);
+    if (!oRes.error && oRes.data) {
+      orders = oRes.data as Order[];
+      products = (pRes.data || []) as Product[];
+      artisans = (aRes.data || []) as Artisan[];
+      return enrichOrderList(orders, products, artisans);
+    }
+  }
+
+  const db = readLocalDb();
+  orders = [...db.orders].sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
+  if (filters?.customer_phone) {
+    const clean = filters.customer_phone.replace(/\D/g, "").slice(-10);
+    orders = orders.filter((o) => o.customer_phone.replace(/\D/g, "").slice(-10) === clean);
+  }
+  if (filters?.artisan_id) {
+    orders = orders.filter((o) => o.artisan_id === filters.artisan_id);
+  }
+  return enrichOrderList(orders, db.products, db.artisans);
+}
+
+export async function updateOrderStatus(
+  id: string,
+  status: OrderStatus
+): Promise<Order | null> {
+  const updatedAt = new Date().toISOString();
+  const supabase = getSupabaseServerClient();
+  if (supabase) {
+    const { data, error } = await supabase
+      .from("orders")
+      .update({ status, updated_at: updatedAt })
+      .eq("id", id)
+      .select()
+      .maybeSingle();
+    if (!error && data) return data as Order;
+  }
+
+  const db = readLocalDb();
+  const target = db.orders.find((o) => o.id === id);
+  if (!target) return null;
+  target.status = status;
+  target.updated_at = updatedAt;
+  writeLocalDb(db);
+  return target;
 }
 
 export async function listEnquiries(filters?: { buyer_phone?: string }): Promise<EnquiryWithProduct[]> {
@@ -513,13 +799,46 @@ export interface AdminDashboardPayload {
   storeStatus: "connected" | "local-fallback";
   stats: {
     totalArtisans: number;
+    totalBuyers: number;
     totalProducts: number;
+    totalOrders: number;
+    ordersByStatus: {
+      placed: number;
+      confirmed: number;
+      shipped: number;
+      out_for_delivery: number;
+      delivered: number;
+    };
+    totalRevenue: number;
     totalEnquiries: number;
     singleEnquiries: number;
     bulkEnquiries: number;
     totalActivity: number;
     newRegistrationsToday: number;
   };
+  users: Array<{
+    id: string;
+    phone: string;
+    full_name: string;
+    role: string;
+    created_at: string;
+  }>;
+  orders: Array<{
+    id: string;
+    order_number: string;
+    product_title_en: string;
+    product_title_kn: string;
+    category: string;
+    unit_price: number;
+    artisan_name: string;
+    artisan_place: string;
+    customer_name: string;
+    customer_phone: string;
+    quantity: number;
+    total_amount: number;
+    status: string;
+    created_at: string;
+  }>;
   artisans: Array<{
     id: string;
     name: string;
@@ -534,6 +853,8 @@ export interface AdminDashboardPayload {
     artisan_name: string;
     price_min: number;
     price_max: number;
+    artisan_final_price: number | null;
+    bulk_friendly: boolean;
     status: string;
     created_at?: string;
   }>;
@@ -590,6 +911,8 @@ export async function getAdminDashboardData(): Promise<AdminDashboardPayload> {
   let enquiries: Enquiry[] = [];
   let bulkEnquiries: BulkEnquiry[] = [];
   let activity: ActivityLogEntry[] = [];
+  let users: AppUser[] = [];
+  let orders: Order[] = [];
   let totalArtisans = 0;
   let totalProducts = 0;
   let singleCount = 0;
@@ -600,15 +923,17 @@ export async function getAdminDashboardData(): Promise<AdminDashboardPayload> {
 
   if (supabase) {
     storeStatus = "connected";
-    const [aRes, pRes, eRes, bRes, lRes] = await Promise.all([
+    const [aRes, pRes, eRes, bRes, lRes, uRes, oRes] = await Promise.all([
       supabase.from("artisans").select("id,name,phone,place,craft,created_at", { count: "exact" }).order("created_at", { ascending: false }).limit(500),
-      supabase.from("products").select("id,artisan_id,title_en,price_min,price_max,status,created_at", { count: "exact" }).order("created_at", { ascending: false }).limit(500),
+      supabase.from("products").select("id,artisan_id,title_en,title_kn,category,price_min,price_max,status,created_at", { count: "exact" }).order("created_at", { ascending: false }).limit(500),
       supabase.from("enquiries").select("id,product_id,buyer_phone,status,created_at", { count: "exact" }).order("created_at", { ascending: false }).limit(500),
       supabase.from("bulk_enquiries").select("id,product_id,buyer_phone,quantity,status,created_at", { count: "exact" }).order("created_at", { ascending: false }).limit(500),
       supabase.from("activity_log").select("id,phone,role,event_type,meta,created_at", { count: "exact" }).order("created_at", { ascending: false }).limit(500),
+      supabase.from("users").select("id,phone,full_name,role,created_at", { count: "exact" }).order("created_at", { ascending: false }).limit(500),
+      supabase.from("orders").select("id,order_number,product_id,artisan_id,customer_phone,customer_name,quantity,total_amount,status,created_at", { count: "exact" }).order("created_at", { ascending: false }).limit(500),
     ]);
 
-    const errors = [aRes.error, pRes.error, eRes.error, bRes.error, lRes.error]
+    const errors = [aRes.error, pRes.error, eRes.error, bRes.error, lRes.error, uRes.error, oRes.error]
       .filter(Boolean)
       .map((e) => e!.message);
     if (errors.length > 0) {
@@ -620,6 +945,26 @@ export async function getAdminDashboardData(): Promise<AdminDashboardPayload> {
     enquiries = (eRes.data || []) as Enquiry[];
     bulkEnquiries = (bRes.data || []) as BulkEnquiry[];
     activity = (lRes.data || []) as ActivityLogEntry[];
+    users = (uRes.data || []) as AppUser[];
+    orders = (oRes.data || []) as Order[];
+
+    // Try fetching optional artisan_final_price column if migration 003 is applied
+    const fpRes = await supabase
+      .from("products")
+      .select("id,artisan_final_price")
+      .limit(500);
+    if (!fpRes.error && fpRes.data) {
+      const fpMap = new Map(
+        (fpRes.data as Array<{ id: string; artisan_final_price: number | null }>).map((r) => [
+          r.id,
+          r.artisan_final_price,
+        ])
+      );
+      products = products.map((p) => ({
+        ...p,
+        artisan_final_price: fpMap.get(p.id) ?? null,
+      }));
+    }
 
     totalArtisans = aRes.count ?? artisans.length;
     totalProducts = pRes.count ?? products.length;
@@ -633,6 +978,8 @@ export async function getAdminDashboardData(): Promise<AdminDashboardPayload> {
     enquiries = [...db.enquiries].sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
     bulkEnquiries = [...db.bulk_enquiries].sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
     activity = [...db.activityLog].sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
+    users = [...db.users].sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
+    orders = [...db.orders].sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
 
     totalArtisans = artisans.length;
     totalProducts = products.length;
@@ -641,15 +988,47 @@ export async function getAdminDashboardData(): Promise<AdminDashboardPayload> {
     totalActivity = activity.length;
   }
 
-  const artisanNameMap = new Map(artisans.map((a) => [a.id, a.name]));
-  const productTitleMap = new Map(products.map((p) => [p.id, p.title_en]));
+  const artisanMap = new Map(artisans.map((a) => [a.id, a]));
+  const productMap = new Map(products.map((p) => [p.id, p]));
+
+  const ordersByStatus = {
+    placed: 0,
+    confirmed: 0,
+    shipped: 0,
+    out_for_delivery: 0,
+    delivered: 0,
+  };
+  let totalRevenue = 0;
+
+  for (const ord of orders) {
+    const st = ord.status as keyof typeof ordersByStatus;
+    if (st in ordersByStatus) ordersByStatus[st] += 1;
+    if (["confirmed", "shipped", "out_for_delivery", "delivered"].includes(ord.status)) {
+      totalRevenue += Number(ord.total_amount) || 0;
+    }
+  }
+
+  const customerUserPhones = new Set(
+    users.filter((u) => u.role === "customer").map((u) => u.phone.replace(/\D/g, "").slice(-10))
+  );
+  const allOrderBuyerPhones = new Set(
+    orders.map((o) => o.customer_phone.replace(/\D/g, "").slice(-10))
+  );
+  const totalBuyers =
+    customerUserPhones.size > 0
+      ? customerUserPhones.size
+      : new Set([
+          ...allOrderBuyerPhones,
+          ...enquiries.map((e) => e.buyer_phone.replace(/\D/g, "").slice(-10)),
+          ...bulkEnquiries.map((b) => b.buyer_phone.replace(/\D/g, "").slice(-10)),
+        ]).size;
 
   const combinedEnquiries = [
     ...enquiries.map((e) => ({
       id: e.id,
       kind: "single" as const,
       phone: e.buyer_phone,
-      product_title: productTitleMap.get(e.product_id) || e.product_id,
+      product_title: productMap.get(e.product_id)?.title_en || e.product_id,
       quantity: null,
       status: e.status,
       created_at: e.created_at,
@@ -658,7 +1037,7 @@ export async function getAdminDashboardData(): Promise<AdminDashboardPayload> {
       id: b.id,
       kind: "bulk" as const,
       phone: b.buyer_phone,
-      product_title: productTitleMap.get(b.product_id) || b.product_id,
+      product_title: productMap.get(b.product_id)?.title_en || b.product_id,
       quantity: b.quantity,
       status: b.status,
       created_at: b.created_at,
@@ -673,13 +1052,45 @@ export async function getAdminDashboardData(): Promise<AdminDashboardPayload> {
     storeStatus,
     stats: {
       totalArtisans,
+      totalBuyers,
       totalProducts,
+      totalOrders: orders.length,
+      ordersByStatus,
+      totalRevenue,
       totalEnquiries: singleCount + bulkCount,
       singleEnquiries: singleCount,
       bulkEnquiries: bulkCount,
       totalActivity,
       newRegistrationsToday,
     },
+    users: users.map((u) => ({
+      id: u.id,
+      phone: u.phone,
+      full_name: u.full_name || "—",
+      role: u.role,
+      created_at: u.created_at,
+    })),
+    orders: orders.map((o) => {
+      const prod = productMap.get(o.product_id);
+      const art = artisanMap.get(o.artisan_id);
+      const unitPrice = prod ? Number(prod.artisan_final_price ?? prod.price_min) || 0 : 0;
+      return {
+        id: o.id,
+        order_number: o.order_number,
+        product_title_en: prod?.title_en || o.product_id,
+        product_title_kn: prod?.title_kn || o.product_id,
+        category: prod?.category || "—",
+        unit_price: unitPrice,
+        artisan_name: art?.name || o.artisan_id,
+        artisan_place: art?.place || "—",
+        customer_name: o.customer_name || "Customer",
+        customer_phone: o.customer_phone,
+        quantity: Number(o.quantity) || 1,
+        total_amount: Number(o.total_amount) || 0,
+        status: o.status,
+        created_at: o.created_at,
+      };
+    }),
     artisans: artisans.map((a) => ({
       id: a.id,
       name: a.name,
@@ -688,15 +1099,26 @@ export async function getAdminDashboardData(): Promise<AdminDashboardPayload> {
       craft: a.craft,
       created_at: a.created_at,
     })),
-    products: products.map((p) => ({
-      id: p.id,
-      title_en: p.title_en,
-      artisan_name: artisanNameMap.get(p.artisan_id) || p.artisan_id,
-      price_min: p.price_min,
-      price_max: p.price_max,
-      status: p.status,
-      created_at: p.created_at,
-    })),
+    products: products.map((p) => {
+      const bulkFriendly =
+        p.id.includes("bulk") ||
+        p.title_en.toLowerCase().includes("bulk") ||
+        (p.price_min > 0 && p.price_min <= 350);
+      return {
+        id: p.id,
+        title_en: p.title_en,
+        artisan_name: artisanMap.get(p.artisan_id)?.name || p.artisan_id,
+        price_min: p.price_min,
+        price_max: p.price_max,
+        artisan_final_price:
+          p.artisan_final_price !== null && p.artisan_final_price !== undefined
+            ? Number(p.artisan_final_price)
+            : null,
+        bulk_friendly: bulkFriendly,
+        status: p.status,
+        created_at: p.created_at,
+      };
+    }),
     enquiries: combinedEnquiries,
     activity: activity.map((row) => ({
       id: row.id,

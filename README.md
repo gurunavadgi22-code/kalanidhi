@@ -1,9 +1,9 @@
-# Kalanidhi — Voice-First AI Marketplace for Belagavi Artisans
+# Kalaasetu — Voice-First AI Marketplace for Belagavi Artisans
 
 > **Speak your craft. Sell to the world.**  
 > **ನಿಮ್ಮ ಕಲೆಯನ್ನು ಮಾತನಾಡಿ. ಜಗತ್ತಿಗೆ ಮಾರಾಟ ಮಾಡಿ.**
 
-Kalanidhi is a **zero-budget, free-tier, 100% voice-first marketplace** built for uneducated and low-literacy Indian artisans — starting with a **Kannada-first pilot in Belagavi, Karnataka**.
+Kalaasetu is a **zero-budget, free-tier, 100% voice-first marketplace** built for uneducated and low-literacy Indian artisans — starting with a **Kannada-first pilot in Belagavi, Karnataka**.
 
 ---
 

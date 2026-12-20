@@ -121,10 +121,10 @@ function EnquiriesContent() {
   return (
     <div className="space-y-6">
       <header className="space-y-2">
-        <h1 className="font-[var(--font-fraunces)] text-3xl font-bold text-[#2B1D14]">
+        <h1 className="font-display text-3xl font-bold text-[#2B1D14] sm:text-4xl">
           {copy.enquiries.title}
         </h1>
-        <p className="text-sm text-[#685547]">{copy.enquiries.subtitle}</p>
+        <p className="text-base leading-relaxed text-[#685547]">{copy.enquiries.subtitle}</p>
       </header>
 
       {/* Tabs: Single vs Bulk */}
@@ -166,13 +166,15 @@ function EnquiriesContent() {
       </div>
 
       <div className="relative max-w-md">
-        <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[#685547]" />
+        <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[#685547]" aria-hidden="true" />
         <input
           type="tel"
+          inputMode="numeric"
           value={phoneFilter}
           onChange={(e) => setPhoneFilter(e.target.value)}
           placeholder={copy.enquiries.filterPlaceholder}
-          className="min-h-13 w-full rounded-full border-2 border-[#E5DACA] bg-white pl-12 pr-4 text-base"
+          aria-label={copy.enquiries.filterPlaceholder}
+          className="min-h-14 w-full rounded-full border-2 border-[#E5DACA] bg-white pl-12 pr-4 text-base text-[#2B1D14]"
         />
       </div>
 
@@ -254,7 +256,7 @@ function EnquiriesContent() {
                     <a
                       href={buildWhatsAppLink(
                         enq.buyer_phone,
-                        `Hello! Regarding your Kalanidhi enquiry for "${productTitle}". Status: ${enq.status}.`
+                        `Hello! Regarding your Kalaasetu enquiry for "${productTitle}". Status: ${enq.status}.`
                       )}
                       target="_blank"
                       rel="noopener noreferrer"

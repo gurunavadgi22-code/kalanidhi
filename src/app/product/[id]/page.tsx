@@ -3,12 +3,13 @@
 import { Suspense, use, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, CheckCircle2, MapPin, MessageCircle, Package, Send } from "lucide-react";
+import { ArrowLeft, CheckCircle2, MapPin, MessageCircle, Package, Send, ShoppingBag } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { PriceBreakdownCard } from "@/components/PriceBreakdownCard";
 import { ReadAloudButton } from "@/components/ReadAloudButton";
 import { AudioRecorderButton } from "@/components/AudioRecorderButton";
 import { BulkOrderSheet } from "@/components/BulkOrderSheet";
+import { OrderNowSheet } from "@/components/OrderNowSheet";
 import { buildWhatsAppLink } from "@/lib/utils/whatsapp";
 import type { ProductWithArtisan } from "@/lib/types";
 
@@ -20,6 +21,7 @@ function ProductDetailContent({ id }: { id: string }) {
   const [loading, setLoading] = useState(true);
   const [showEnquiry, setShowEnquiry] = useState(searchParams.get("enquire") === "1");
   const [showBulkSheet, setShowBulkSheet] = useState(searchParams.get("bulk") === "1");
+  const [showOrderNow, setShowOrderNow] = useState(false);
   const qtyParam = Number(searchParams.get("qty") || 0);
   const initialBulkQty = Number.isFinite(qtyParam) && qtyParam >= 10 ? Math.round(qtyParam) : 10;
 
@@ -68,8 +70,8 @@ function ProductDetailContent({ id }: { id: string }) {
 
   const whatsappText =
     lang === "kn-IN"
-      ? `ನಮಸ್ಕಾರ ${product.artisan?.name || ""}, ಕಲಾನಿಧಿಯಲ್ಲಿ "${product.title_kn}" (₹${product.price_min}–₹${product.price_max}) ಬಗ್ಗೆ ವಿಚಾರಿಸಬೇಕಾಗಿದೆ. ${message}`
-      : `Hello ${product.artisan?.name || ""}, I saw "${product.title_en}" (₹${product.price_min}–₹${product.price_max}) on Kalanidhi. ${message}`;
+      ? `ನಮಸ್ಕಾರ ${product.artisan?.name || ""}, ಕಲಾಸೇತುವಿನಲ್ಲಿ "${product.title_kn}" (₹${product.price_min}–₹${product.price_max}) ಬಗ್ಗೆ ವಿಚಾರಿಸಬೇಕಾಗಿದೆ. ${message}`
+      : `Hello ${product.artisan?.name || ""}, I saw "${product.title_en}" (₹${product.price_min}–₹${product.price_max}) on Kalaasetu. ${message}`;
 
   const whatsappUrl = buildWhatsAppLink(artisanPhone, whatsappText);
 
@@ -124,7 +126,7 @@ function ProductDetailContent({ id }: { id: string }) {
 
         <div className="space-y-5 md:col-span-7">
           <div className="space-y-2">
-            <h1 className="font-[var(--font-fraunces)] text-3xl font-bold leading-tight text-[#2B1D14] sm:text-4xl">
+            <h1 className="font-display text-3xl font-bold leading-tight text-[#2B1D14] sm:text-4xl">
               {title}
             </h1>
             <p className="text-base font-medium text-[#685547]">
@@ -143,6 +145,11 @@ function ProductDetailContent({ id }: { id: string }) {
             priceMin={product.price_min}
             priceMax={product.price_max}
             breakdown={product.price_breakdown}
+            artisanCostPrice={product.artisan_cost_price}
+            artisanFinalPrice={product.artisan_final_price}
+            materialCost={product.material_cost}
+            labourHours={product.labour_hours}
+            artisanHourlyWage={product.artisan_hourly_wage}
           />
 
           {/* Artisan card */}
@@ -154,39 +161,51 @@ function ProductDetailContent({ id }: { id: string }) {
               <img
                 src={product.artisan.profile_photo_url}
                 alt={product.artisan.name}
-                className="h-14 w-14 rounded-full object-cover border border-[#E5DACA]"
+                loading="lazy"
+                className="h-14 w-14 shrink-0 rounded-full border border-[#E5DACA] object-cover"
               />
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-semibold text-[#685547]">{copy.product.artisanLabel}</p>
-                <p className="text-base font-bold text-[#2B1D14]">{product.artisan.name}</p>
+                <p className="truncate text-base font-bold text-[#2B1D14]">{product.artisan.name}</p>
                 <p className="flex items-center gap-1 text-xs text-[#685547]">
-                  <MapPin className="h-3.5 w-3.5 text-[#B85A3A]" />
-                  {product.artisan.place}
+                  <MapPin className="h-3.5 w-3.5 shrink-0 text-[#B85A3A]" aria-hidden="true" />
+                  <span className="truncate">{product.artisan.place}</span>
                 </p>
               </div>
-              <span className="text-sm font-bold text-[#1F3A5F]">{copy.product.viewProfile} →</span>
+              <span className="shrink-0 text-sm font-bold text-[#1F3A5F]">{copy.product.viewProfile} →</span>
             </Link>
           )}
 
-          {/* Direct WhatsApp + Voice Enquiry + Bulk Order actions */}
+          {/* Order Now + Direct WhatsApp + Voice Enquiry + Bulk Order actions */}
           <div className="flex flex-wrap gap-3">
+            <button
+              type="button"
+              onClick={() => setShowOrderNow(true)}
+              className="inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-[#2C5E3B] px-6 text-base font-bold text-white shadow-md transition hover:opacity-95"
+            >
+              <ShoppingBag className="h-5 w-5" aria-hidden="true" />
+              {lang === "kn-IN" ? "ಈಗ ಆರ್ಡರ್ ಮಾಡಿ / ಖರೀದಿಸಿ" : "Order Now / Buy"}
+              {" · ₹"}
+              {Number(product.artisan_final_price ?? product.price_min).toLocaleString("en-IN")}
+            </button>
+
             <a
               href={whatsappUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex min-h-14 flex-1 items-center justify-center gap-2 rounded-full bg-[#25D366] px-6 text-base font-bold text-[#0F2A1A] shadow-md transition hover:brightness-95"
+              className="inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-[#25D366] px-6 text-base font-bold text-[#0F2A1A] shadow-md transition hover:brightness-95 sm:flex-1"
             >
-              <MessageCircle className="h-5 w-5" aria-hidden="true" />
-              {copy.product.whatsappOrder}
+              <MessageCircle className="h-5 w-5 shrink-0" aria-hidden="true" />
+              <span>{copy.product.whatsappOrder}</span>
             </a>
 
             <button
               type="button"
               onClick={() => setShowEnquiry((v) => !v)}
-              className="inline-flex min-h-14 flex-1 items-center justify-center gap-2 rounded-full bg-[#B85A3A] px-6 text-base font-bold text-white shadow-md hover:bg-[#974327]"
+              className="inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-[#B85A3A] px-6 text-base font-bold text-white shadow-md hover:bg-[#974327] sm:flex-1"
             >
-              <Send className="h-5 w-5" aria-hidden="true" />
-              {copy.product.orderVoice}
+              <Send className="h-5 w-5 shrink-0" aria-hidden="true" />
+              <span>{copy.product.orderVoice}</span>
             </button>
 
             <button
@@ -198,6 +217,12 @@ function ProductDetailContent({ id }: { id: string }) {
               {copy.product.bulkOrderBtn}
             </button>
           </div>
+
+          <OrderNowSheet
+            open={showOrderNow}
+            onClose={() => setShowOrderNow(false)}
+            product={product}
+          />
 
           <BulkOrderSheet
             open={showBulkSheet}
@@ -233,23 +258,25 @@ function ProductDetailContent({ id }: { id: string }) {
               ) : (
                 <form onSubmit={handleEnquirySubmit} className="space-y-4">
                   <h2 className="text-lg font-bold text-[#2B1D14]">{copy.product.enquiryTitle}</h2>
-                  {error && <p className="text-sm font-semibold text-red-700">{error}</p>}
+                  {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">{error}</p>}
 
-                  <div className="space-y-1">
-                    <label className="text-sm font-semibold text-[#2B1D14]">
+                  <div className="space-y-1.5">
+                    <label htmlFor="enquiry-buyer-phone" className="block text-sm font-bold text-[#2B1D14]">
                       {copy.product.buyerPhoneLabel}
                     </label>
                     <input
+                      id="enquiry-buyer-phone"
                       type="tel"
+                      inputMode="numeric"
                       value={buyerPhone}
                       onChange={(e) => setBuyerPhone(e.target.value)}
                       placeholder="9880012345"
-                      className="min-h-12 w-full rounded-2xl border border-[#E5DACA] bg-[#FAF6F0] px-4 text-base"
+                      className="min-h-12 w-full rounded-2xl border border-[#E5DACA] bg-[#FAF6F0] px-4 text-base text-[#2B1D14]"
                     />
                   </div>
 
                   <div className="space-y-2">
-                    <label className="text-sm font-semibold text-[#2B1D14]">
+                    <label htmlFor="enquiry-message" className="block text-sm font-bold text-[#2B1D14]">
                       {copy.product.messageLabel}
                     </label>
                     <AudioRecorderButton
@@ -260,6 +287,7 @@ function ProductDetailContent({ id }: { id: string }) {
                       className="!min-h-12 !px-5 !text-sm"
                     />
                     <textarea
+                      id="enquiry-message"
                       value={message}
                       onChange={(e) => setMessage(e.target.value)}
                       rows={2}
@@ -268,7 +296,7 @@ function ProductDetailContent({ id }: { id: string }) {
                           ? "ನನಗೆ ಈ ಸೀರೆ ಬೇಕು..."
                           : "I want to order this item..."
                       }
-                      className="w-full rounded-2xl border border-[#E5DACA] bg-[#FAF6F0] p-3 text-sm"
+                      className="w-full rounded-2xl border border-[#E5DACA] bg-[#FAF6F0] p-3 text-base text-[#2B1D14]"
                     />
                   </div>
 

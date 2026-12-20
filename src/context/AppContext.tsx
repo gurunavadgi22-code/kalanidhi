@@ -1,11 +1,17 @@
 "use client";
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
-import type { LanguageCode } from "@/lib/types";
-import { getCopy } from "@/lib/i18n/translations";
+import type { LanguageCode, UserRole } from "@/lib/types";
+import { getCopy, isSupportedLanguage } from "@/lib/i18n/translations";
 import { playSpeech } from "@/lib/voice/client-tts";
 
 export type VoiceState = "idle" | "listening" | "processing" | "speaking";
+
+export interface ClientSessionUser {
+  phone: string;
+  role: UserRole;
+  full_name: string;
+}
 
 interface AppContextValue {
   lang: LanguageCode;
@@ -21,6 +27,10 @@ interface AppContextValue {
   setArtisanSessionId: (id: string) => void;
   userPhone: string;
   setUserPhone: (phone: string) => void;
+  sessionUser: ClientSessionUser | null;
+  setSessionUser: (user: ClientSessionUser | null) => void;
+  refreshSession: () => Promise<void>;
+  logoutUser: () => Promise<void>;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -36,11 +46,52 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [lastSpoken, setLastSpoken] = useState("");
   const [artisanSessionId, setArtisanSessionIdState] = useState("artisan-laxmi");
   const [userPhone, setUserPhoneState] = useState("");
+  const [sessionUser, setSessionUserState] = useState<ClientSessionUser | null>(null);
+
+  const setUserPhone = useCallback((phone: string) => {
+    const clean = phone.replace(/\D/g, "").slice(-10);
+    setUserPhoneState(clean);
+    try {
+      window.localStorage.setItem(PHONE_KEY, clean);
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  const setSessionUser = useCallback(
+    (user: ClientSessionUser | null) => {
+      setSessionUserState(user);
+      if (user?.phone) setUserPhone(user.phone);
+    },
+    [setUserPhone]
+  );
+
+  const refreshSession = useCallback(async () => {
+    try {
+      const res = await fetch("/api/auth/me", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = (await res.json()) as { user?: ClientSessionUser | null };
+      const u = data.user || null;
+      setSessionUserState(u);
+      if (u?.phone) setUserPhone(u.phone);
+    } catch {
+      // Ignore offline errors
+    }
+  }, [setUserPhone]);
+
+  const logoutUser = useCallback(async () => {
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } catch {
+      // Ignore network errors
+    }
+    setSessionUserState(null);
+  }, []);
 
   useEffect(() => {
     try {
       const savedLang = window.localStorage.getItem(LANG_KEY);
-      if (savedLang === "en-IN" || savedLang === "kn-IN") {
+      if (isSupportedLanguage(savedLang)) {
         setLangState(savedLang);
       }
       const savedArtisan = window.localStorage.getItem(ARTISAN_KEY);
@@ -50,7 +101,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // Ignore storage restrictions
     }
-  }, []);
+    void refreshSession();
+  }, [refreshSession]);
 
   useEffect(() => {
     if (typeof document !== "undefined") {
@@ -68,23 +120,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const toggleLang = useCallback(() => {
-    setLang(lang === "kn-IN" ? "en-IN" : "kn-IN");
+    const order: LanguageCode[] = ["kn-IN", "en-IN", "hi-IN", "mr-IN"];
+    const nextIdx = (order.indexOf(lang) + 1) % order.length;
+    setLang(order[nextIdx]);
   }, [lang, setLang]);
 
   const setArtisanSessionId = useCallback((id: string) => {
     setArtisanSessionIdState(id);
     try {
       window.localStorage.setItem(ARTISAN_KEY, id);
-    } catch {
-      // Ignore storage errors
-    }
-  }, []);
-
-  const setUserPhone = useCallback((phone: string) => {
-    const clean = phone.replace(/\D/g, "").slice(-10);
-    setUserPhoneState(clean);
-    try {
-      window.localStorage.setItem(PHONE_KEY, clean);
     } catch {
       // Ignore storage errors
     }
@@ -132,6 +176,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setArtisanSessionId,
         userPhone,
         setUserPhone,
+        sessionUser,
+        setSessionUser,
+        refreshSession,
+        logoutUser,
       }}
     >
       {children}

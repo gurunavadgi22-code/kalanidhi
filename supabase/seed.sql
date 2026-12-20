@@ -1,4 +1,4 @@
--- Kalanidhi v1 Seed Data: Belagavi Pilot
+-- Kalaasetu v1 Seed Data: Belagavi Pilot
 -- 4 categories, 3 demo artisans, 14 demo products, 2 single enquiries, 2 bulk enquiries
 
 insert into public.categories (id, name_kn, name_en, craft_type) values

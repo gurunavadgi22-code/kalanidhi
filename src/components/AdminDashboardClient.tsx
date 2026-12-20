@@ -6,28 +6,64 @@ import {
   ChevronLeft,
   ChevronRight,
   Database,
+  IndianRupee,
   Lock,
   LogOut,
   Package,
   RefreshCw,
   ShoppingBag,
+  ShoppingCart,
+  UserCheck,
   UserPlus,
   Users,
 } from "lucide-react";
 
-type AdminTab = "artisans" | "products" | "enquiries" | "activity";
+type AdminTab = "orders" | "users" | "artisans" | "products" | "enquiries" | "activity";
 
 interface AdminDashboardData {
   storeStatus: "connected" | "local-fallback";
   stats: {
     totalArtisans: number;
+    totalBuyers: number;
     totalProducts: number;
+    totalOrders: number;
+    ordersByStatus: {
+      placed: number;
+      confirmed: number;
+      shipped: number;
+      out_for_delivery: number;
+      delivered: number;
+    };
+    totalRevenue: number;
     totalEnquiries: number;
     singleEnquiries: number;
     bulkEnquiries: number;
     totalActivity: number;
     newRegistrationsToday: number;
   };
+  users: Array<{
+    id: string;
+    phone: string;
+    full_name: string;
+    role: string;
+    created_at: string;
+  }>;
+  orders: Array<{
+    id: string;
+    order_number: string;
+    product_title_en: string;
+    product_title_kn: string;
+    category: string;
+    unit_price: number;
+    artisan_name: string;
+    artisan_place: string;
+    customer_name: string;
+    customer_phone: string;
+    quantity: number;
+    total_amount: number;
+    status: string;
+    created_at: string;
+  }>;
   artisans: Array<{
     id: string;
     name: string;
@@ -42,6 +78,8 @@ interface AdminDashboardData {
     artisan_name: string;
     price_min: number;
     price_max: number;
+    artisan_final_price: number | null;
+    bulk_friendly: boolean;
     status: string;
     created_at?: string;
   }>;
@@ -67,6 +105,15 @@ interface AdminDashboardData {
 
 const PAGE_SIZE = 20;
 
+const ORDER_FILTER_OPTIONS = [
+  { value: "all", label: "All Statuses" },
+  { value: "placed", label: "Placed" },
+  { value: "confirmed", label: "Confirmed" },
+  { value: "shipped", label: "Shipped" },
+  { value: "out_for_delivery", label: "Out for Delivery" },
+  { value: "delivered", label: "Delivered" },
+];
+
 function formatTimestamp(iso?: string): string {
   if (!iso) return "—";
   const d = new Date(iso);
@@ -85,18 +132,28 @@ function formatMetaCompact(meta: Record<string, unknown> | null): string {
   return entries.map(([k, v]) => `${k}: ${String(v)}`).join(", ");
 }
 
+function formatStatusLabel(status: string): string {
+  return status.replace(/_/g, " ");
+}
+
 function statusBadgeClass(status: string): string {
   switch (status) {
     case "published":
     case "confirmed":
+    case "delivered":
       return "bg-[#2C5E3B]/15 text-[#2C5E3B]";
     case "quoted":
+    case "shipped":
+    case "out_for_delivery":
     case "product_published":
       return "bg-[#1F3A5F]/15 text-[#1F3A5F]";
     case "declined":
       return "bg-red-100 text-red-700";
     case "register":
+    case "artisan":
       return "bg-[#B85A3A]/15 text-[#974327]";
+    case "customer":
+      return "bg-[#1F3A5F]/15 text-[#1F3A5F]";
     default:
       return "bg-[#C98A1A]/20 text-[#7A5109]";
   }
@@ -112,7 +169,8 @@ export function AdminDashboardClient({ initialAuthenticated }: { initialAuthenti
   const [loading, setLoading] = useState(initialAuthenticated);
   const [loadError, setLoadError] = useState("");
 
-  const [activeTab, setActiveTab] = useState<AdminTab>("artisans");
+  const [activeTab, setActiveTab] = useState<AdminTab>("orders");
+  const [orderStatusFilter, setOrderStatusFilter] = useState("all");
   const [page, setPage] = useState(1);
 
   const fetchDashboard = useCallback(async () => {
@@ -198,8 +256,8 @@ export function AdminDashboardClient({ initialAuthenticated }: { initialAuthenti
               <Lock className="h-6 w-6" aria-hidden="true" />
             </span>
             <div>
-              <h1 className="font-[var(--font-fraunces)] text-2xl font-bold text-[#2B1D14]">
-                Kalanidhi Admin
+              <h1 className="font-display text-2xl font-bold text-[#2B1D14]">
+                Kalaasetu Admin
               </h1>
               <p className="text-sm text-[#685547]">Enter admin passcode to continue.</p>
             </div>
@@ -250,14 +308,23 @@ export function AdminDashboardClient({ initialAuthenticated }: { initialAuthenti
     );
   }
 
+  const filteredOrders =
+    orderStatusFilter === "all"
+      ? data?.orders || []
+      : (data?.orders || []).filter((o) => o.status === orderStatusFilter);
+
   const totalRows =
-    activeTab === "artisans"
-      ? data?.artisans.length || 0
-      : activeTab === "products"
-        ? data?.products.length || 0
-        : activeTab === "enquiries"
-          ? data?.enquiries.length || 0
-          : data?.activity.length || 0;
+    activeTab === "orders"
+      ? filteredOrders.length
+      : activeTab === "users"
+        ? data?.users?.length || 0
+        : activeTab === "artisans"
+          ? data?.artisans.length || 0
+          : activeTab === "products"
+            ? data?.products.length || 0
+            : activeTab === "enquiries"
+              ? data?.enquiries.length || 0
+              : data?.activity.length || 0;
 
   const totalPages = Math.max(1, Math.ceil(totalRows / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -265,19 +332,23 @@ export function AdminDashboardClient({ initialAuthenticated }: { initialAuthenti
   const end = start + PAGE_SIZE;
 
   const tabs: Array<{ id: AdminTab; label: string; count: number }> = [
+    { id: "orders", label: "Buyer–Artisan Orders", count: data?.orders?.length || 0 },
+    { id: "users", label: "Registered Users", count: data?.users?.length || 0 },
     { id: "artisans", label: "Artisans", count: data?.artisans.length || 0 },
     { id: "products", label: "Products", count: data?.products.length || 0 },
-    { id: "enquiries", label: "Buyers / Enquiries", count: data?.enquiries.length || 0 },
+    { id: "enquiries", label: "Enquiries", count: data?.enquiries.length || 0 },
     { id: "activity", label: "Activity Log", count: data?.activity.length || 0 },
   ];
+
+  const obs = data?.stats.ordersByStatus;
 
   return (
     <div className="space-y-6">
       {/* Header */}
       <header className="flex flex-col gap-4 rounded-3xl border border-[#E5DACA] bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1.5">
-          <h1 className="font-[var(--font-fraunces)] text-3xl font-bold text-[#2B1D14]">
-            Kalanidhi Admin
+          <h1 className="font-display text-3xl font-bold text-[#2B1D14]">
+            Kalaasetu Admin
           </h1>
           <div className="flex flex-wrap items-center gap-2">
             <span
@@ -328,8 +399,8 @@ export function AdminDashboardClient({ initialAuthenticated }: { initialAuthenti
         </div>
       )}
 
-      {/* 5 Stats Cards */}
-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" aria-label="Summary statistics">
+      {/* Stats Cards */}
+      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Summary statistics">
         <div className="rounded-3xl border border-[#E5DACA] bg-white p-4 shadow-sm">
           <div className="flex items-center justify-between text-[#685547]">
             <span className="text-xs font-semibold">Total Artisans</span>
@@ -342,12 +413,45 @@ export function AdminDashboardClient({ initialAuthenticated }: { initialAuthenti
 
         <div className="rounded-3xl border border-[#E5DACA] bg-white p-4 shadow-sm">
           <div className="flex items-center justify-between text-[#685547]">
+            <span className="text-xs font-semibold">Total Buyers</span>
+            <UserCheck className="h-4 w-4 text-[#1F3A5F]" aria-hidden="true" />
+          </div>
+          <p className="mt-2 text-3xl font-extrabold text-[#2B1D14]">
+            {loading && !data ? "…" : data?.stats.totalBuyers ?? 0}
+          </p>
+        </div>
+
+        <div className="rounded-3xl border border-[#E5DACA] bg-white p-4 shadow-sm">
+          <div className="flex items-center justify-between text-[#685547]">
             <span className="text-xs font-semibold">Total Products</span>
             <Package className="h-4 w-4 text-[#1F3A5F]" aria-hidden="true" />
           </div>
           <p className="mt-2 text-3xl font-extrabold text-[#2B1D14]">
             {loading && !data ? "…" : data?.stats.totalProducts ?? 0}
           </p>
+        </div>
+
+        <div className="rounded-3xl border border-[#E5DACA] bg-white p-4 shadow-sm">
+          <div className="flex items-center justify-between text-[#685547]">
+            <span className="text-xs font-semibold">Total Orders</span>
+            <ShoppingCart className="h-4 w-4 text-[#B85A3A]" aria-hidden="true" />
+          </div>
+          <p className="mt-2 text-3xl font-extrabold text-[#2B1D14]">
+            {loading && !data ? "…" : data?.stats.totalOrders ?? 0}
+          </p>
+        </div>
+
+        <div className="rounded-3xl border border-[#E5DACA] bg-white p-4 shadow-sm">
+          <div className="flex items-center justify-between text-[#685547]">
+            <span className="text-xs font-semibold">Total Revenue</span>
+            <IndianRupee className="h-4 w-4 text-[#2C5E3B]" aria-hidden="true" />
+          </div>
+          <p className="mt-2 text-3xl font-extrabold text-[#2C5E3B]">
+            {loading && !data
+              ? "…"
+              : `₹${(data?.stats.totalRevenue ?? 0).toLocaleString("en-IN")}`}
+          </p>
+          <p className="mt-0.5 text-[11px] font-medium text-[#685547]">Confirmed+ orders</p>
         </div>
 
         <div className="rounded-3xl border border-[#E5DACA] bg-white p-4 shadow-sm">
@@ -375,7 +479,7 @@ export function AdminDashboardClient({ initialAuthenticated }: { initialAuthenti
           </p>
         </div>
 
-        <div className="col-span-2 rounded-3xl border border-[#E5DACA] bg-white p-4 shadow-sm sm:col-span-1">
+        <div className="rounded-3xl border border-[#E5DACA] bg-white p-4 shadow-sm">
           <div className="flex items-center justify-between text-[#685547]">
             <span className="text-xs font-semibold">New Registers Today</span>
             <UserPlus className="h-4 w-4 text-[#B85A3A]" aria-hidden="true" />
@@ -387,25 +491,78 @@ export function AdminDashboardClient({ initialAuthenticated }: { initialAuthenti
         </div>
       </section>
 
+      {/* Orders by status breakdown */}
+      {obs && (
+        <section className="rounded-3xl border border-[#E5DACA] bg-white p-4 shadow-sm">
+          <p className="mb-2.5 text-xs font-bold uppercase tracking-wide text-[#685547]">
+            Orders by Status
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {[
+              { label: "Placed", count: obs.placed, status: "placed" },
+              { label: "Confirmed", count: obs.confirmed, status: "confirmed" },
+              { label: "Shipped", count: obs.shipped, status: "shipped" },
+              { label: "Out for Delivery", count: obs.out_for_delivery, status: "out_for_delivery" },
+              { label: "Delivered", count: obs.delivered, status: "delivered" },
+            ].map((item) => (
+              <span
+                key={item.status}
+                className={`inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-bold ${statusBadgeClass(item.status)}`}
+              >
+                <span>{item.label}</span>
+                <span className="rounded-full bg-white/70 px-2 py-0.5 text-[#2B1D14]">
+                  {item.count}
+                </span>
+              </span>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* Tabs */}
-      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Admin data tables">
-        {tabs.map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            role="tab"
-            aria-selected={activeTab === tab.id}
-            onClick={() => handleTabChange(tab.id)}
-            className={`inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-bold transition ${
-              activeTab === tab.id
-                ? "bg-[#1F3A5F] text-white"
-                : "border border-[#E5DACA] bg-white text-[#2B1D14] hover:bg-[#EFE5D8]"
-            }`}
-          >
-            <span>{tab.label}</span>
-            <span className="rounded-full bg-white/20 px-2 py-0.5 text-xs">{tab.count}</span>
-          </button>
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Admin data tables">
+          {tabs.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === tab.id}
+              onClick={() => handleTabChange(tab.id)}
+              className={`inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-bold transition ${
+                activeTab === tab.id
+                  ? "bg-[#1F3A5F] text-white"
+                  : "border border-[#E5DACA] bg-white text-[#2B1D14] hover:bg-[#EFE5D8]"
+              }`}
+            >
+              <span>{tab.label}</span>
+              <span className="rounded-full bg-white/20 px-2 py-0.5 text-xs">{tab.count}</span>
+            </button>
+          ))}
+        </div>
+
+        {activeTab === "orders" && (
+          <div className="flex items-center gap-2">
+            <label htmlFor="admin-order-filter" className="text-xs font-bold text-[#685547]">
+              Status:
+            </label>
+            <select
+              id="admin-order-filter"
+              value={orderStatusFilter}
+              onChange={(e) => {
+                setOrderStatusFilter(e.target.value);
+                setPage(1);
+              }}
+              className="min-h-11 rounded-full border border-[#E5DACA] bg-white px-4 text-sm font-bold text-[#2B1D14]"
+            >
+              {ORDER_FILTER_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
       </div>
 
       {/* Read-only responsive table */}
@@ -413,6 +570,99 @@ export function AdminDashboardClient({ initialAuthenticated }: { initialAuthenti
         <div className="overflow-x-auto">
           {loading && !data ? (
             <div className="p-8 text-center text-sm text-[#685547]">Loading admin data…</div>
+          ) : activeTab === "orders" ? (
+            <table className="w-full min-w-[820px] text-left text-sm">
+              <thead className="border-b border-[#E5DACA] bg-[#FAF6F0] text-xs font-bold uppercase tracking-wide text-[#685547]">
+                <tr>
+                  <th className="px-4 py-3">Order #</th>
+                  <th className="px-4 py-3">Product</th>
+                  <th className="px-4 py-3">Artisan</th>
+                  <th className="px-4 py-3">Buyer</th>
+                  <th className="px-4 py-3">Qty</th>
+                  <th className="px-4 py-3">Total (₹)</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">Date</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#EFE5D8]">
+                {filteredOrders.slice(start, end).map((row) => (
+                  <tr key={row.id} className="even:bg-[#FAF6F0]/50 hover:bg-[#F3ECE1]/70">
+                    <td className="px-4 py-3 font-mono text-xs font-bold text-[#1F3A5F]">
+                      {row.order_number}
+                    </td>
+                    <td className="px-4 py-3">
+                      <p className="font-semibold text-[#2B1D14]">{row.product_title_en}</p>
+                      <p className="text-xs text-[#685547]">{row.category}</p>
+                    </td>
+                    <td className="px-4 py-3">
+                      <p className="font-semibold text-[#2B1D14]">{row.artisan_name}</p>
+                      <p className="text-xs text-[#685547]">{row.artisan_place}</p>
+                    </td>
+                    <td className="px-4 py-3">
+                      <p className="font-semibold text-[#2B1D14]">{row.customer_name}</p>
+                      <p className="font-mono text-xs text-[#685547]">{row.customer_phone}</p>
+                    </td>
+                    <td className="px-4 py-3 font-semibold text-[#2B1D14]">{row.quantity}</td>
+                    <td className="px-4 py-3 font-bold text-[#1F3A5F]">
+                      ₹{Number(row.total_amount).toLocaleString("en-IN")}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-bold capitalize ${statusBadgeClass(row.status)}`}
+                      >
+                        {formatStatusLabel(row.status)}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-xs text-[#685547]">
+                      {formatTimestamp(row.created_at)}
+                    </td>
+                  </tr>
+                ))}
+                {filteredOrders.length === 0 && (
+                  <tr>
+                    <td colSpan={8} className="px-4 py-8 text-center text-[#685547]">
+                      No orders found for this filter.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          ) : activeTab === "users" ? (
+            <table className="w-full min-w-[600px] text-left text-sm">
+              <thead className="border-b border-[#E5DACA] bg-[#FAF6F0] text-xs font-bold uppercase tracking-wide text-[#685547]">
+                <tr>
+                  <th className="px-4 py-3">Full Name</th>
+                  <th className="px-4 py-3">Phone</th>
+                  <th className="px-4 py-3">Role</th>
+                  <th className="px-4 py-3">Joined Date</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#EFE5D8]">
+                {(data?.users || []).slice(start, end).map((row) => (
+                  <tr key={row.id} className="even:bg-[#FAF6F0]/50 hover:bg-[#F3ECE1]/70">
+                    <td className="px-4 py-3 font-semibold text-[#2B1D14]">{row.full_name}</td>
+                    <td className="px-4 py-3 font-mono text-xs text-[#2B1D14]">{row.phone}</td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-bold capitalize ${statusBadgeClass(row.role)}`}
+                      >
+                        {row.role === "customer" ? "Buyer" : "Artisan"}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-xs text-[#685547]">
+                      {formatTimestamp(row.created_at)}
+                    </td>
+                  </tr>
+                ))}
+                {(data?.users?.length || 0) === 0 && (
+                  <tr>
+                    <td colSpan={4} className="px-4 py-8 text-center text-[#685547]">
+                      No registered users yet.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
           ) : activeTab === "artisans" ? (
             <table className="w-full min-w-[640px] text-left text-sm">
               <thead className="border-b border-[#E5DACA] bg-[#FAF6F0] text-xs font-bold uppercase tracking-wide text-[#685547]">
@@ -426,7 +676,7 @@ export function AdminDashboardClient({ initialAuthenticated }: { initialAuthenti
               </thead>
               <tbody className="divide-y divide-[#EFE5D8]">
                 {(data?.artisans || []).slice(start, end).map((row) => (
-                  <tr key={row.id} className="hover:bg-[#FAF6F0]/60">
+                  <tr key={row.id} className="even:bg-[#FAF6F0]/50 hover:bg-[#F3ECE1]/70">
                     <td className="px-4 py-3 font-semibold text-[#2B1D14]">{row.name}</td>
                     <td className="px-4 py-3 font-mono text-xs text-[#2B1D14]">{row.phone}</td>
                     <td className="px-4 py-3 text-[#685547]">{row.place}</td>
@@ -444,22 +694,41 @@ export function AdminDashboardClient({ initialAuthenticated }: { initialAuthenti
               </tbody>
             </table>
           ) : activeTab === "products" ? (
-            <table className="w-full min-w-[640px] text-left text-sm">
+            <table className="w-full min-w-[680px] text-left text-sm">
               <thead className="border-b border-[#E5DACA] bg-[#FAF6F0] text-xs font-bold uppercase tracking-wide text-[#685547]">
                 <tr>
                   <th className="px-4 py-3">Title (EN)</th>
                   <th className="px-4 py-3">Artisan</th>
-                  <th className="px-4 py-3">Price Range</th>
+                  <th className="px-4 py-3">Final / Range</th>
+                  <th className="px-4 py-3">Bulk</th>
                   <th className="px-4 py-3">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#EFE5D8]">
                 {(data?.products || []).slice(start, end).map((row) => (
-                  <tr key={row.id} className="hover:bg-[#FAF6F0]/60">
+                  <tr key={row.id} className="even:bg-[#FAF6F0]/50 hover:bg-[#F3ECE1]/70">
                     <td className="px-4 py-3 font-semibold text-[#2B1D14]">{row.title_en}</td>
                     <td className="px-4 py-3 text-[#685547]">{row.artisan_name}</td>
                     <td className="px-4 py-3 font-semibold text-[#1F3A5F]">
-                      ₹{row.price_min.toLocaleString("en-IN")} – ₹{row.price_max.toLocaleString("en-IN")}
+                      {row.artisan_final_price ? (
+                        <span>
+                          ₹{row.artisan_final_price.toLocaleString("en-IN")}{" "}
+                          <span className="text-xs font-normal text-[#685547]">
+                            (₹{row.price_min}–₹{row.price_max})
+                          </span>
+                        </span>
+                      ) : (
+                        `₹${row.price_min.toLocaleString("en-IN")} – ₹${row.price_max.toLocaleString("en-IN")}`
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-xs font-bold">
+                      {row.bulk_friendly ? (
+                        <span className="rounded-full bg-[#2C5E3B]/15 px-2.5 py-0.5 text-[#2C5E3B]">
+                          Bulk-friendly
+                        </span>
+                      ) : (
+                        <span className="text-[#685547]">Standard</span>
+                      )}
                     </td>
                     <td className="px-4 py-3">
                       <span
@@ -472,7 +741,7 @@ export function AdminDashboardClient({ initialAuthenticated }: { initialAuthenti
                 ))}
                 {(data?.products.length || 0) === 0 && (
                   <tr>
-                    <td colSpan={4} className="px-4 py-8 text-center text-[#685547]">
+                    <td colSpan={5} className="px-4 py-8 text-center text-[#685547]">
                       No products found.
                     </td>
                   </tr>
@@ -492,7 +761,7 @@ export function AdminDashboardClient({ initialAuthenticated }: { initialAuthenti
               </thead>
               <tbody className="divide-y divide-[#EFE5D8]">
                 {(data?.enquiries || []).slice(start, end).map((row) => (
-                  <tr key={`${row.kind}-${row.id}`} className="hover:bg-[#FAF6F0]/60">
+                  <tr key={`${row.kind}-${row.id}`} className="even:bg-[#FAF6F0]/50 hover:bg-[#F3ECE1]/70">
                     <td className="px-4 py-3 font-mono text-xs text-[#2B1D14]">{row.phone}</td>
                     <td className="px-4 py-3 font-semibold text-[#2B1D14]">{row.product_title}</td>
                     <td className="px-4 py-3 text-xs font-semibold text-[#685547]">
@@ -532,7 +801,7 @@ export function AdminDashboardClient({ initialAuthenticated }: { initialAuthenti
               </thead>
               <tbody className="divide-y divide-[#EFE5D8]">
                 {(data?.activity || []).slice(start, end).map((row) => (
-                  <tr key={row.id} className="hover:bg-[#FAF6F0]/60">
+                  <tr key={row.id} className="even:bg-[#FAF6F0]/50 hover:bg-[#F3ECE1]/70">
                     <td className="px-4 py-3 font-mono text-xs text-[#2B1D14]">
                       {row.phone || "—"}
                     </td>
@@ -567,7 +836,7 @@ export function AdminDashboardClient({ initialAuthenticated }: { initialAuthenti
         </div>
 
         {/* Pagination */}
-        <div className="flex items-center justify-between border-t border-[#E5DACA] bg-[#FAF6F0] px-4 py-3 text-xs font-semibold text-[#685547]">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E5DACA] bg-[#FAF6F0] px-4 py-3 text-sm font-semibold text-[#685547]">
           <span>
             {totalRows === 0
               ? "0 rows"
@@ -578,7 +847,7 @@ export function AdminDashboardClient({ initialAuthenticated }: { initialAuthenti
               type="button"
               disabled={safePage <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="inline-flex min-h-9 items-center gap-1 rounded-full border border-[#E5DACA] bg-white px-3 text-[#2B1D14] disabled:opacity-40"
+              className="inline-flex min-h-11 items-center gap-1 rounded-full border border-[#E5DACA] bg-white px-4 text-sm text-[#2B1D14] disabled:opacity-40"
             >
               <ChevronLeft className="h-4 w-4" aria-hidden="true" />
               Prev
@@ -590,7 +859,7 @@ export function AdminDashboardClient({ initialAuthenticated }: { initialAuthenti
               type="button"
               disabled={safePage >= totalPages}
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              className="inline-flex min-h-9 items-center gap-1 rounded-full border border-[#E5DACA] bg-white px-3 text-[#2B1D14] disabled:opacity-40"
+              className="inline-flex min-h-11 items-center gap-1 rounded-full border border-[#E5DACA] bg-white px-4 text-sm text-[#2B1D14] disabled:opacity-40"
             >
               Next
               <ChevronRight className="h-4 w-4" aria-hidden="true" />

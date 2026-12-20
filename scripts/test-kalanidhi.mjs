@@ -1,4 +1,4 @@
-// Lightweight unit verification for Kalanidhi v1 core rules:
+// Lightweight unit verification for Kalaasetu v1 core rules:
 // 1. Bilingual rule-based voice intent parser (>= 7 commands, kn-IN + en-IN)
 // 2. Fair price breakdown calculation (material + labour + similar avg)
 // 3. WhatsApp deep link normalization (wa.me/91...)
@@ -62,6 +62,12 @@ for (const route of [
   "src/app/api/admin/login/route.ts",
   "src/app/api/admin/logout/route.ts",
   "src/app/api/admin/dashboard/route.ts",
+  "src/app/api/auth/join/route.ts",
+  "src/app/api/auth/signin/route.ts",
+  "src/app/api/auth/logout/route.ts",
+  "src/app/api/ai/price-suggest/route.ts",
+  "src/app/api/orders/route.ts",
+  "src/app/api/orders/[id]/route.ts",
   "src/app/api/cron/keep-alive/route.ts",
 ]) {
   const txt = readFileSync(path.join(root, route), "utf-8");
@@ -112,4 +118,4 @@ const schemaSql = readFileSync(path.join(root, "supabase/schema.sql"), "utf-8");
 assert.ok(schemaSql.includes("create table if not exists public.bulk_enquiries"), "Missing bulk_enquiries table in schema.sql");
 console.log(`PASS: Catalogue expanded (${prodIdMatches.length} products) and bulk_enquiries schema ready.`);
 
-console.log("\nAll Kalanidhi v1 contract checks passed!");
+console.log("\nAll Kalaasetu v1 contract checks passed!");

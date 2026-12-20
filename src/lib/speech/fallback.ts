@@ -83,7 +83,7 @@ export class SvaraTTSFallbackProvider implements TTSProvider {
         headers,
         body: JSON.stringify({
           inputs: text.slice(0, 400),
-          parameters: { language: languageCode === "kn-IN" ? "kn" : "en" },
+          parameters: { language: languageCode.slice(0, 2) },
         }),
       });
 

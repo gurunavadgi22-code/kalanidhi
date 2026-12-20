@@ -1,4 +1,4 @@
-# Kalanidhi — Walkthrough & Verification Guide
+# Kalaasetu — Walkthrough & Verification Guide
 
 Use this guide after each milestone (or during a live demo) to click and speak through every feature.
 
