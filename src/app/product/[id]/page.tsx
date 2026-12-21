@@ -10,6 +10,7 @@ import { ReadAloudButton } from "@/components/ReadAloudButton";
 import { AudioRecorderButton } from "@/components/AudioRecorderButton";
 import { BulkOrderSheet } from "@/components/BulkOrderSheet";
 import { OrderNowSheet } from "@/components/OrderNowSheet";
+import { ProductExtras } from "@/components/ProductExtras";
 import { buildWhatsAppLink } from "@/lib/utils/whatsapp";
 import type { ProductWithArtisan } from "@/lib/types";
 
@@ -118,7 +119,7 @@ function ProductDetailContent({ id }: { id: string }) {
       <div className="grid grid-cols-1 gap-8 md:grid-cols-12">
         <div className="md:col-span-5">
           <img
-            src={product.images?.[0] || "/images/crafts/indigo-saree.svg"}
+            src={product.images?.[0] || "/images/products/indigo-saree.jpg"}
             alt={title}
             className="aspect-[4/5] w-full rounded-[2rem] border border-[#E5DACA] object-cover shadow-md"
           />
@@ -230,6 +231,8 @@ function ProductDetailContent({ id }: { id: string }) {
             product={product}
             initialQuantity={initialBulkQty}
           />
+
+          <ProductExtras productId={product.id} />
 
           {showEnquiry && (
             <div className="rounded-3xl border border-[#E5DACA] bg-white p-5 shadow-sm">

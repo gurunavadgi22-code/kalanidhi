@@ -4,6 +4,7 @@ import "./globals.css";
 import { AppProvider } from "@/context/AppContext";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
+import { MainContainer } from "@/components/MainContainer";
 import { VoiceDock } from "@/components/VoiceDock";
 
 const fraunces = Fraunces({
@@ -57,9 +58,7 @@ export default function RootLayout({
         </a>
         <AppProvider>
           <Header />
-          <main id="main-content" className="mx-auto w-full max-w-6xl flex-1 px-4 pb-8 pt-6">
-            {children}
-          </main>
+          <MainContainer>{children}</MainContainer>
           <Footer />
           <VoiceDock />
         </AppProvider>

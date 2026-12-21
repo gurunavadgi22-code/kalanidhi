@@ -12,7 +12,7 @@ interface CraftCardProps {
 export function CraftCard({ product }: CraftCardProps) {
   const { lang, copy } = useApp();
   const title = lang === "kn-IN" ? product.title_kn : product.title_en;
-  const imgSrc = product.images?.[0] || "/images/crafts/indigo-saree.svg";
+  const imgSrc = product.images?.[0] || "/images/products/indigo-saree.jpg";
 
   return (
     <Link

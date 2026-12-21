@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { updateBulkEnquiryStatus } from "@/lib/data/store";
+import { listBulkEnquiries, updateBulkEnquiryStatus } from "@/lib/data/store";
+import { canAccessArtisanRecord, resolveActor } from "@/lib/authz";
 import type { BulkEnquiryStatus } from "@/lib/types";
 
 const ALLOWED_STATUSES: BulkEnquiryStatus[] = ["enquiry", "quoted", "confirmed", "declined"];
@@ -9,7 +10,28 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const actor = await resolveActor();
+    if (!actor.session && !actor.isAdmin) {
+      return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+    }
+
     const { id } = await context.params;
+    const all = await listBulkEnquiries();
+    const existing = all.find((b) => b.id === id);
+    if (!existing) {
+      return NextResponse.json({ error: "Bulk enquiry not found" }, { status: 404 });
+    }
+
+    if (
+      !actor.isAdminRole &&
+      !(actor.session?.role === "artisan" && canAccessArtisanRecord(actor, existing.artisan_id))
+    ) {
+      return NextResponse.json(
+        { error: "Forbidden: only the owning artisan or admin can update bulk enquiry status." },
+        { status: 403 }
+      );
+    }
+
     const body = (await req.json()) as { status?: string };
     const status = ALLOWED_STATUSES.includes(body.status as BulkEnquiryStatus)
       ? (body.status as BulkEnquiryStatus)

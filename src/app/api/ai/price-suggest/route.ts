@@ -1,17 +1,15 @@
 import { NextResponse } from "next/server";
 import { getServerEnv } from "@/lib/env";
 import { checkGroqBudget } from "@/lib/ai/rate-limit";
+import { roundToNearest10 } from "@/lib/ai/pricing";
 
 export const maxDuration = 60;
 
-function roundToNearest10(n: number): number {
-  return Math.max(10, Math.round(n / 10) * 10);
-}
-
 /**
- * Computes artisan cost price and suggests a fair price band.
+ * Computes artisan cost price (material + labour + packaging + transport)
+ * and suggests a fair price band.
  * Primary: Groq (if configured & within free-tier budget) or Gemini (if configured).
- * Fallback: deterministic formula (min = cost * 1.25, max = cost * 1.60 rounded to nearest 10).
+ * Fallback: transparent smart formula using editable margin %.
  */
 export async function POST(req: Request) {
   try {
@@ -19,28 +17,46 @@ export async function POST(req: Request) {
       material_cost?: number;
       labour_hours?: number;
       wage?: number;
+      packaging_cost?: number;
+      transport_cost?: number;
+      margin_percent?: number;
       category?: string;
+      title?: string;
     };
 
     const materialCost = Math.max(0, Number(body.material_cost) || 0);
     const labourHours = Math.max(0, Number(body.labour_hours) || 0);
     const wage = Math.max(0, Number(body.wage) || 0);
+    const packagingCost = Math.max(0, Number(body.packaging_cost) || 0);
+    const transportCost = Math.max(0, Number(body.transport_cost) || 0);
+    const marginPercent = Math.min(200, Math.max(0, Number(body.margin_percent ?? 30) || 0));
     const category = (body.category || "handloom-saree").trim();
+    const title = (body.title || category).trim();
 
-    const costPrice = Math.round(materialCost + labourHours * wage);
+    const labourCost = Math.round(labourHours * wage);
+    const costPrice = Math.round(materialCost + labourCost + packagingCost + transportCost);
     if (costPrice <= 0) {
       return NextResponse.json(
-        { error: "Please enter material cost or labour hours and hourly wage." },
+        { error: "Please enter material cost, labour hours/wage, or packaging/transport cost." },
         { status: 400 }
       );
     }
 
-    const fallbackMin = roundToNearest10(costPrice * 1.25);
-    const fallbackMax = Math.max(fallbackMin + 10, roundToNearest10(costPrice * 1.6));
-    const fallbackExplanationEn = `Your cost is ₹${costPrice} (material ₹${materialCost} + ${labourHours} hrs × ₹${wage}/hr). A fair 25–60% artisan margin suggests ₹${fallbackMin}–₹${fallbackMax}.`;
-    const fallbackExplanationKn = `ನಿಮ್ಮ ವೆಚ್ಚ ₹${costPrice} (ಸಾಮಗ್ರಿ ₹${materialCost} + ${labourHours} ಗಂಟೆ × ₹${wage}). ನ್ಯಾಯಯುತ 25–60% ಲಾಭದೊಂದಿಗೆ ಸಲಹೆ ಬೆಲೆ ₹${fallbackMin}–₹${fallbackMax}.`;
+    const lowMult = 1 + Math.max(0.15, (marginPercent - 10) / 100);
+    const highMult = 1 + Math.max(0.35, (marginPercent + 20) / 100);
+    const fallbackMin = roundToNearest10(costPrice * lowMult);
+    const fallbackMax = Math.max(fallbackMin + 20, roundToNearest10(costPrice * highMult));
+    const suggestedMid = roundToNearest10((fallbackMin + fallbackMax) / 2);
+
+    const extrasText =
+      packagingCost + transportCost > 0
+        ? ` + packaging ₹${packagingCost} + transport ₹${transportCost}`
+        : "";
+    const fallbackExplanationEn = `Your total cost is ₹${costPrice} (material ₹${materialCost} + ${labourHours} hrs × ₹${wage}/hr${extrasText}). With a fair ~${marginPercent}% artisan margin, suggested range is ₹${fallbackMin}–₹${fallbackMax}. All values are editable.`;
+    const fallbackExplanationKn = `ನಿಮ್ಮ ಒಟ್ಟು ವೆಚ್ಚ ₹${costPrice} (ಸಾಮಗ್ರಿ ₹${materialCost} + ${labourHours} ಗಂಟೆ × ₹${wage}${packagingCost + transportCost > 0 ? ` + ಪ್ಯಾಕಿಂಗ್/ಸಾಗಾಟ ₹${packagingCost + transportCost}` : ""}). ಸುಮಾರು ${marginPercent}% ಲಾಭದೊಂದಿಗೆ ಸಲಹೆ ಬೆಲೆ ₹${fallbackMin}–₹${fallbackMax}.`;
 
     const { groqApiKey, groqModel, geminiApiKey, geminiModel } = getServerEnv();
+    let providerNote: string | undefined;
 
     if (groqApiKey && checkGroqBudget().allowed) {
       try {
@@ -58,11 +74,11 @@ export async function POST(req: Request) {
               {
                 role: "system",
                 content:
-                  "You help Indian artisans price handmade goods fairly. Reply ONLY with JSON keys: min (integer INR >= cost*1.15), max (integer INR > min), explanation_en (1-2 short sentences), explanation_kn (1-2 short sentences in Kannada).",
+                  "You help Indian artisans price handmade goods fairly. Reply ONLY with JSON keys: min (integer INR >= cost*1.12), max (integer INR > min), explanation_en (1-2 short sentences), explanation_kn (1-2 short sentences in Kannada).",
               },
               {
                 role: "user",
-                content: `Category: ${category}. Material cost: ₹${materialCost}. Labour: ${labourHours} hours at ₹${wage}/hour. Total cost price: ₹${costPrice}.`,
+                content: `Product: ${title}. Category: ${category}. Material cost: ₹${materialCost}. Labour: ${labourHours} hours at ₹${wage}/hour (₹${labourCost}). Packaging: ₹${packagingCost}. Transport: ₹${transportCost}. Total cost: ₹${costPrice}. Target margin: ${marginPercent}%.`,
               },
             ],
           }),
@@ -79,18 +95,27 @@ export async function POST(req: Request) {
             explanation_kn?: string;
           };
           const min = Math.max(costPrice, roundToNearest10(Number(parsed.min) || fallbackMin));
-          const max = Math.max(min + 10, roundToNearest10(Number(parsed.max) || fallbackMax));
+          const max = Math.max(min + 20, roundToNearest10(Number(parsed.max) || fallbackMax));
           return NextResponse.json({
             cost_price: costPrice,
+            material_cost: materialCost,
+            labour_hours: labourHours,
+            wage,
+            labour_cost: labourCost,
+            packaging_cost: packagingCost,
+            transport_cost: transportCost,
+            margin_percent: marginPercent,
             min,
             max,
+            suggested_price: roundToNearest10((min + max) / 2),
             explanation_en: parsed.explanation_en || fallbackExplanationEn,
             explanation_kn: parsed.explanation_kn || fallbackExplanationKn,
             provider: "groq",
           });
         }
+        providerNote = `Groq returned HTTP ${res.status}; used smart pricing formula.`;
       } catch {
-        // Fall through to Gemini / deterministic
+        providerNote = "Groq unreachable; used smart pricing formula.";
       }
     }
 
@@ -105,7 +130,7 @@ export async function POST(req: Request) {
               {
                 parts: [
                   {
-                    text: `Suggest a fair INR price range for a Belagavi handmade craft (${category}). Material: ₹${materialCost}, Labour: ${labourHours} hrs × ₹${wage}/hr, Cost price: ₹${costPrice}. Return ONLY JSON: {"min": number, "max": number, "explanation_en": string, "explanation_kn": string}. Ensure min >= cost*1.2.`,
+                    text: `Suggest a fair INR price range for an Indian handmade craft (${title}, category ${category}). Material: ₹${materialCost}, Labour: ${labourHours} hrs × ₹${wage}/hr, Packaging: ₹${packagingCost}, Transport: ₹${transportCost}, Total Cost: ₹${costPrice}, Target Margin: ${marginPercent}%. Return ONLY JSON: {"min": number, "max": number, "explanation_en": string, "explanation_kn": string}.`,
                   },
                 ],
               },
@@ -126,28 +151,48 @@ export async function POST(req: Request) {
             explanation_kn?: string;
           };
           const min = Math.max(costPrice, roundToNearest10(Number(parsed.min) || fallbackMin));
-          const max = Math.max(min + 10, roundToNearest10(Number(parsed.max) || fallbackMax));
+          const max = Math.max(min + 20, roundToNearest10(Number(parsed.max) || fallbackMax));
           return NextResponse.json({
             cost_price: costPrice,
+            material_cost: materialCost,
+            labour_hours: labourHours,
+            wage,
+            labour_cost: labourCost,
+            packaging_cost: packagingCost,
+            transport_cost: transportCost,
+            margin_percent: marginPercent,
             min,
             max,
+            suggested_price: roundToNearest10((min + max) / 2),
             explanation_en: parsed.explanation_en || fallbackExplanationEn,
             explanation_kn: parsed.explanation_kn || fallbackExplanationKn,
             provider: "gemini",
           });
         }
+        providerNote = `Gemini returned HTTP ${res.status}; used smart pricing formula.`;
       } catch {
-        // Fall through to deterministic formula
+        providerNote = "Gemini unreachable; used smart pricing formula.";
       }
     }
 
     return NextResponse.json({
       cost_price: costPrice,
+      material_cost: materialCost,
+      labour_hours: labourHours,
+      wage,
+      labour_cost: labourCost,
+      packaging_cost: packagingCost,
+      transport_cost: transportCost,
+      margin_percent: marginPercent,
       min: fallbackMin,
       max: fallbackMax,
+      suggested_price: suggestedMid,
       explanation_en: fallbackExplanationEn,
       explanation_kn: fallbackExplanationKn,
-      provider: "fallback",
+      provider: "smart-formula",
+      note:
+        providerNote ||
+        "Calculated with Kalaasetu's transparent fair-pricing formula. You can edit every cost and final price below.",
     });
   } catch (err) {
     return NextResponse.json(

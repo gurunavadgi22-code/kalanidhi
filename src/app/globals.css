@@ -107,3 +107,20 @@
   outline: 3px solid #C98A1A;
   outline-offset: 2px;
 }
+
+/* Easy Mode (ಗ್ರಾಮೀಣ ಬಳಕೆದಾರರಿಗಾಗಿ) — larger fonts, generous tap targets, higher contrast */
+html[data-easy-mode="true"] {
+  font-size: 18px;
+}
+
+html[data-easy-mode="true"] button,
+html[data-easy-mode="true"] a[role="button"] {
+  min-height: 52px;
+}
+
+html[data-easy-mode="true"] input,
+html[data-easy-mode="true"] select,
+html[data-easy-mode="true"] textarea {
+  min-height: 52px;
+  border-width: 2px;
+}

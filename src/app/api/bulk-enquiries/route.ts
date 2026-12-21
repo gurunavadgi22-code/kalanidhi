@@ -1,13 +1,26 @@
 import { NextResponse } from "next/server";
 import { createBulkEnquiry, listBulkEnquiries } from "@/lib/data/store";
+import { canAccessArtisanRecord, resolveActor } from "@/lib/authz";
 import { logActivity } from "@/lib/activity-log";
+import { validateIndianPhone, validateQuantity } from "@/lib/validation";
 import type { BulkUnit } from "@/lib/types";
 
-export async function GET(req: Request) {
-  const url = new URL(req.url);
-  const phone = url.searchParams.get("phone") || url.searchParams.get("buyer_phone") || undefined;
-  const bulk_enquiries = await listBulkEnquiries({ phone });
-  return NextResponse.json({ bulk_enquiries });
+export async function GET() {
+  const actor = await resolveActor();
+  if (!actor.session && !actor.isAdmin) {
+    return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  }
+
+  const all = await listBulkEnquiries();
+  if (actor.isAdminRole) {
+    return NextResponse.json({ bulk_enquiries: all });
+  }
+  if (actor.session?.role === "artisan") {
+    const scoped = all.filter((b) => canAccessArtisanRecord(actor, b.artisan_id));
+    return NextResponse.json({ bulk_enquiries: scoped });
+  }
+  const own = all.filter((b) => actor.userPhone && b.buyer_phone === actor.userPhone);
+  return NextResponse.json({ bulk_enquiries: own });
 }
 
 export async function POST(req: Request) {
@@ -22,31 +35,30 @@ export async function POST(req: Request) {
       note?: string;
     };
 
-    const buyerPhone = (body.buyer_phone || "").replace(/\D/g, "");
-    const qty = Math.round(Number(body.quantity) || 0);
+    const phoneRes = validateIndianPhone(body.buyer_phone || "");
+    const qtyRes = validateQuantity(body.quantity, 10, 100_000);
 
-    if (!body.product_id || buyerPhone.length < 10) {
+    if (!body.product_id || !phoneRes.ok) {
       return NextResponse.json(
-        { error: "product_id and valid 10-digit buyer_phone are required." },
+        { error: "product_id and valid 10-digit Indian mobile number are required." },
         { status: 400 }
       );
     }
-
-    if (qty < 10) {
+    if (!qtyRes.ok) {
       return NextResponse.json(
         { error: "Bulk order minimum quantity is 10." },
         { status: 400 }
       );
     }
 
+    // Store resolves artisan_id strictly from product record if omitted/overridden
     const bulk_enquiry = await createBulkEnquiry({
       product_id: body.product_id,
-      artisan_id: body.artisan_id,
-      buyer_phone: buyerPhone.slice(-10),
-      quantity: qty,
+      buyer_phone: phoneRes.value!,
+      quantity: qtyRes.value!,
       unit: body.unit,
       target_delivery_date: body.target_delivery_date,
-      note: body.note,
+      note: (body.note || "").slice(0, 600),
     });
 
     void logActivity({

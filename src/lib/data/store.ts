@@ -155,7 +155,28 @@ export async function createArtisan(input: Omit<Artisan, "id" | "created_at">): 
   const supabase = getSupabaseServerClient();
   if (supabase) {
     const { data, error } = await supabase.from("artisans").insert(record).select().single();
-    if (!error && data) return data as Artisan;
+    if (!error && data) {
+      const created = data as Artisan;
+      // Keep extended artisan_profiles synced for new artisan creation (non-fatal if table absent)
+      await supabase
+        .from("artisan_profiles")
+        .upsert(
+          {
+            legacy_artisan_id: created.id,
+            shop_name: `${created.name} Craft Studio`,
+            village: created.place || "Belagavi",
+            district: "Belagavi",
+            state: "Karnataka",
+            craft_specialty: created.craft || "Handicrafts",
+            bio: created.skills || "",
+            experience_years: Math.max(0, Math.round(Number(created.experience) || 0)),
+            verification_status: "pending",
+          },
+          { onConflict: "legacy_artisan_id" }
+        )
+        .then(undefined, () => {});
+      return created;
+    }
   }
 
   const db = readLocalDb();
@@ -264,7 +285,34 @@ export async function createProduct(input: Omit<Product, "id" | "created_at">): 
       Object.entries(record).filter(([, v]) => v !== undefined)
     );
     const { data, error } = await supabase.from("products").insert(cleanPayload).select().single();
-    if (!error && data) return data as Product;
+    if (!error && data) {
+      const created = data as Product;
+      // Ensure every newly created product has an inventory row so reserve_product_stock RPC succeeds at checkout
+      await supabase
+        .from("product_inventory")
+        .upsert(
+          {
+            product_id: created.id,
+            available_stock: 20,
+            reserved_stock: 0,
+            sold_quantity: 0,
+            low_stock_threshold: 5,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "product_id" }
+        )
+        .then(undefined, () => {});
+      if (Array.isArray(created.images) && created.images.length > 0) {
+        const imgRows = created.images.map((url, idx) => ({
+          product_id: created.id,
+          url,
+          alt_text: created.title_en,
+          sort_order: idx,
+        }));
+        await supabase.from("product_images").insert(imgRows).then(undefined, () => {});
+      }
+      return created;
+    }
   }
 
   const db = readLocalDb();

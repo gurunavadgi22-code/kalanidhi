@@ -8,3 +8,4 @@ out/
 next-env.d.ts
 .vercel/
 .kalanidhi-local-store.json
+supabase/backups/

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createProduct, getArtisanById, listProducts } from "@/lib/data/store";
+import { resolveActor } from "@/lib/authz";
 import { logActivity } from "@/lib/activity-log";
 import type { PriceBreakdown } from "@/lib/types";
 
@@ -14,6 +15,20 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
+    const actor = await resolveActor();
+    if (!actor.session && !actor.isAdmin) {
+      return NextResponse.json(
+        { error: "Authentication required. Please log in as an artisan to publish products." },
+        { status: 401 }
+      );
+    }
+    if (!actor.isAdminRole && actor.session?.role !== "artisan") {
+      return NextResponse.json(
+        { error: "Forbidden: only artisans or admins can create products." },
+        { status: 403 }
+      );
+    }
+
     const body = (await req.json()) as {
       artisan_id?: string;
       title_kn?: string;
@@ -39,6 +54,29 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "title_en and category are required." }, { status: 400 });
     }
 
+    // SECURITY: Non-admin artisans may ONLY publish under their own verified artisan_id
+    let targetArtisanId = body.artisan_id || "";
+    if (!actor.isAdminRole) {
+      const ownedLegacyIds = [...actor.artisanIds].filter(
+        (id) => !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)
+      );
+      if (ownedLegacyIds.length === 0) {
+        return NextResponse.json(
+          { error: "Please complete your artisan profile before publishing products." },
+          { status: 403 }
+        );
+      }
+      if (targetArtisanId && !ownedLegacyIds.includes(targetArtisanId)) {
+        return NextResponse.json(
+          { error: "Forbidden: you cannot publish products under another artisan's profile." },
+          { status: 403 }
+        );
+      }
+      targetArtisanId = ownedLegacyIds[0];
+    } else if (!targetArtisanId) {
+      targetArtisanId = "artisan-laxmi";
+    }
+
     const toNullableNum = (v: unknown): number | null => {
       if (v === null || v === undefined || v === "") return null;
       const n = Number(v);
@@ -49,7 +87,7 @@ export async function POST(req: Request) {
     const priceMax = Math.max(priceMin, Math.round(Number(body.price_max) || priceMin + 200));
 
     const product = await createProduct({
-      artisan_id: body.artisan_id || "artisan-laxmi",
+      artisan_id: targetArtisanId,
       title_kn: body.title_kn || body.title_en,
       title_en: body.title_en,
       description_kn: body.description_kn || "",
@@ -68,7 +106,7 @@ export async function POST(req: Request) {
       images:
         Array.isArray(body.images) && body.images.length > 0
           ? body.images
-          : ["/images/crafts/indigo-saree.svg"],
+          : ["/images/products/indigo-saree.jpg"],
       status: body.status === "draft" ? "draft" : "published",
       material_cost: toNullableNum(body.material_cost),
       labour_hours: toNullableNum(body.labour_hours),

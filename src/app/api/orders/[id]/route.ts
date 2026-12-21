@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
-import { findArtisanByPhoneOrName, getOrderById, updateOrderStatus } from "@/lib/data/store";
-import { getCurrentUser } from "@/lib/auth";
-import { isAdminAuthenticated } from "@/lib/admin-auth";
+import { getOrderById, updateOrderStatus } from "@/lib/data/store";
+import { canAccessArtisanRecord, canAccessOrder, resolveActor } from "@/lib/authz";
 import type { OrderStatus } from "@/lib/types";
 
 const ALLOWED_ORDER_STATUSES: OrderStatus[] = [
@@ -18,10 +17,19 @@ export async function GET(
   _req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  const actor = await resolveActor();
+  if (!actor.session && !actor.isAdmin) {
+    return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  }
+
   const { id } = await context.params;
   const order = await getOrderById(id);
   if (!order) {
     return NextResponse.json({ error: "Order not found." }, { status: 404 });
+  }
+
+  if (!canAccessOrder(actor, order)) {
+    return NextResponse.json({ error: "Forbidden: you do not have access to this order." }, { status: 403 });
   }
   return NextResponse.json({ order });
 }
@@ -31,6 +39,11 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const actor = await resolveActor();
+    if (!actor.session && !actor.isAdmin) {
+      return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+    }
+
     const { id } = await context.params;
     const body = (await req.json().catch(() => ({}))) as { status?: string };
     const nextStatus = ALLOWED_ORDER_STATUSES.includes(body.status as OrderStatus)
@@ -49,25 +62,11 @@ export async function PATCH(
       return NextResponse.json({ error: "Order not found." }, { status: 404 });
     }
 
-    const [isAdmin, sessionUser] = await Promise.all([
-      isAdminAuthenticated(),
-      getCurrentUser(),
-    ]);
-
-    if (!isAdmin) {
-      if (!sessionUser || sessionUser.role !== "artisan") {
-        return NextResponse.json(
-          { error: "Only the artisan owning this product or an admin can update order status." },
-          { status: 403 }
-        );
-      }
-      const artisan = await findArtisanByPhoneOrName(sessionUser.phone, sessionUser.full_name);
-      if (!artisan || artisan.id !== existing.artisan_id) {
-        return NextResponse.json(
-          { error: "You do not own this order's product." },
-          { status: 403 }
-        );
-      }
+    if (!actor.isAdminRole && !(actor.session?.role === "artisan" && canAccessArtisanRecord(actor, existing.artisan_id))) {
+      return NextResponse.json(
+        { error: "Only the artisan owning this product or an admin can update order status." },
+        { status: 403 }
+      );
     }
 
     const updated = await updateOrderStatus(id, nextStatus);

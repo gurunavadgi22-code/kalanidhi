@@ -31,6 +31,12 @@ interface AppContextValue {
   setSessionUser: (user: ClientSessionUser | null) => void;
   refreshSession: () => Promise<void>;
   logoutUser: () => Promise<void>;
+  easyMode: boolean;
+  setEasyMode: (enabled: boolean) => void;
+  slowSpeech: boolean;
+  setSlowSpeech: (enabled: boolean) => void;
+  cartCount: number;
+  refreshCartCount: () => Promise<void>;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -38,6 +44,8 @@ const AppContext = createContext<AppContextValue | null>(null);
 const LANG_KEY = "kalanidhi_lang_v1";
 const ARTISAN_KEY = "kalanidhi_artisan_id_v1";
 const PHONE_KEY = "kalanidhi_user_phone_v1";
+const EASY_MODE_KEY = "kalaasetu_easy_mode_v1";
+const SLOW_SPEECH_KEY = "kalaasetu_slow_speech_v1";
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   // Kannada-first default for Belagavi pilot
@@ -47,6 +55,45 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [artisanSessionId, setArtisanSessionIdState] = useState("artisan-laxmi");
   const [userPhone, setUserPhoneState] = useState("");
   const [sessionUser, setSessionUserState] = useState<ClientSessionUser | null>(null);
+  const [easyMode, setEasyModeState] = useState(false);
+  const [slowSpeech, setSlowSpeechState] = useState(false);
+  const [cartCount, setCartCount] = useState(0);
+
+  const setEasyMode = useCallback((enabled: boolean) => {
+    setEasyModeState(enabled);
+    try {
+      window.localStorage.setItem(EASY_MODE_KEY, enabled ? "1" : "0");
+    } catch {
+      // Ignore storage errors
+    }
+    if (typeof document !== "undefined") {
+      document.documentElement.dataset.easyMode = enabled ? "true" : "false";
+    }
+  }, []);
+
+  const setSlowSpeech = useCallback((enabled: boolean) => {
+    setSlowSpeechState(enabled);
+    try {
+      window.localStorage.setItem(SLOW_SPEECH_KEY, enabled ? "1" : "0");
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  const refreshCartCount = useCallback(async () => {
+    try {
+      const res = await fetch("/api/v2/cart", { cache: "no-store" });
+      if (!res.ok) {
+        setCartCount(0);
+        return;
+      }
+      const data = (await res.json()) as { items?: Array<{ quantity: number }> };
+      const sum = (data.items || []).reduce((acc, i) => acc + (Number(i.quantity) || 0), 0);
+      setCartCount(sum);
+    } catch {
+      // Ignore offline error
+    }
+  }, []);
 
   const setUserPhone = useCallback((phone: string) => {
     const clean = phone.replace(/\D/g, "").slice(-10);
@@ -98,11 +145,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (savedArtisan) setArtisanSessionIdState(savedArtisan);
       const savedPhone = window.localStorage.getItem(PHONE_KEY);
       if (savedPhone) setUserPhoneState(savedPhone);
+      const savedEasy = window.localStorage.getItem(EASY_MODE_KEY);
+      if (savedEasy === "1") {
+        setEasyModeState(true);
+        document.documentElement.dataset.easyMode = "true";
+      }
+      const savedSlow = window.localStorage.getItem(SLOW_SPEECH_KEY);
+      if (savedSlow === "1") setSlowSpeechState(true);
     } catch {
       // Ignore storage restrictions
     }
     void refreshSession();
-  }, [refreshSession]);
+    void refreshCartCount();
+  }, [refreshSession, refreshCartCount]);
 
   useEffect(() => {
     if (typeof document !== "undefined") {
@@ -180,6 +235,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setSessionUser,
         refreshSession,
         logoutUser,
+        easyMode,
+        setEasyMode,
+        slowSpeech,
+        setSlowSpeech,
+        cartCount,
+        refreshCartCount,
       }}
     >
       {children}

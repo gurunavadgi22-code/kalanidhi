@@ -1,88 +1,81 @@
 "use client";
 
 import Link from "next/link";
-import { Mic, ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { APP_NAME } from "@/lib/i18n/translations";
-import type { LanguageCode } from "@/lib/types";
-
-const FOOTER_SUBTITLE: Record<LanguageCode, string> = {
-  "kn-IN": "ಬೆಳಗಾವಿ ಕಲಾವಿದರಿಗಾಗಿ 100% ಧ್ವನಿ-ಮೊದಲ, AI-ಚಾಲಿತ ಮಾರುಕಟ್ಟೆ.",
-  "en-IN": "100% voice-first, AI-powered marketplace for Belagavi artisans.",
-  "hi-IN": "बेलगावी के कारीगरों के लिए 100% आवाज़-आधारित, AI बाज़ार।",
-  "mr-IN": "बेळगावमधील कारागिरांसाठी 100% आवाज-आधारित, AI बाजारपेठ.",
-};
 
 export function Footer() {
-  const { copy, lang } = useApp();
+  const { copy } = useApp();
 
   return (
-    <footer className="mt-10 border-t border-[#E5DACA] bg-[#F1E9DD]/60 pb-28 pt-8 text-[#2B1D14]">
-      <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="max-w-md space-y-2">
+    <footer className="border-t border-[#E5DACA] bg-[#241812] pb-24 pt-12 text-[#F5EDE2]">
+      <div className="mx-auto grid max-w-7xl grid-cols-1 gap-10 px-4 sm:px-6 md:grid-cols-12">
+        <div className="space-y-3 md:col-span-4">
           <Link href="/" className="inline-flex items-center gap-2.5">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#B85A3A] text-base font-bold text-white">
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#B85A3A] text-lg font-bold text-white">
               ಕ
             </span>
-            <span className="font-display text-xl font-bold text-[#2B1D14]">
-              {copy.appName}
-            </span>
+            <span className="font-display text-2xl font-bold text-white">{copy.appName}</span>
           </Link>
-          <p className="text-sm leading-relaxed text-[#685547]">{FOOTER_SUBTITLE[lang]}</p>
-          <p className="inline-flex items-center gap-1.5 text-xs font-medium text-[#685547]">
-            <ShieldCheck className="h-4 w-4 shrink-0 text-[#2C5E3B]" aria-hidden="true" />
-            <span>{APP_NAME} · Belagavi Pilot · ಕನ್ನಡ · English · हिंदी · मराठी</span>
+          <p className="text-sm leading-relaxed text-[#D8CBB8]">
+            Where Indian craftsmanship meets the world. Connecting rural artisans directly with conscious homes and wholesale buyers.
+          </p>
+          <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#F6DFA2]">
+            <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{APP_NAME} · ಕನ್ನಡ · English · हिंदी · मराठी</span>
           </p>
         </div>
 
-        <nav
-          aria-label="Footer navigation"
-          className="grid grid-cols-2 gap-x-8 gap-y-2 text-sm font-semibold sm:grid-cols-3"
-        >
-          <Link
-            href="/"
-            className="inline-flex min-h-11 items-center text-[#2B1D14] hover:text-[#B85A3A]"
-          >
-            {copy.nav.home}
-          </Link>
-          <Link
-            href="/marketplace"
-            className="inline-flex min-h-11 items-center text-[#2B1D14] hover:text-[#B85A3A]"
-          >
-            {copy.nav.marketplace}
-          </Link>
-          <Link
-            href="/sell"
-            className="inline-flex min-h-11 items-center gap-1 text-[#2B1D14] hover:text-[#B85A3A]"
-          >
-            <Mic className="h-3.5 w-3.5 shrink-0 text-[#B85A3A]" aria-hidden="true" />
-            <span>{copy.nav.sell}</span>
-          </Link>
-          <Link
-            href="/enquiries"
-            className="inline-flex min-h-11 items-center text-[#2B1D14] hover:text-[#B85A3A]"
-          >
-            {copy.nav.enquiries}
-          </Link>
-          <Link
-            href="/orders"
-            className="inline-flex min-h-11 items-center text-[#2B1D14] hover:text-[#B85A3A]"
-          >
-            {lang === "kn-IN"
-              ? "ನನ್ನ ಆರ್ಡರ್‌ಗಳು"
-              : lang === "hi-IN"
-                ? "मेरे ऑर्डर"
-                : lang === "mr-IN"
-                  ? "माझे ऑर्डर"
-                  : "My Orders"}
-          </Link>
-          <Link
-            href="/join"
-            className="inline-flex min-h-11 items-center text-[#2B1D14] hover:text-[#B85A3A]"
-          >
-            {copy.nav.onboard}
-          </Link>
-        </nav>
+        <div className="grid grid-cols-2 gap-8 text-sm md:col-span-8 md:grid-cols-4">
+          <div className="space-y-2.5">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[#F6DFA2]">Explore</h3>
+            <ul className="space-y-2 text-[#E5DACA]">
+              <li><Link href="/about" className="hover:text-white">About Kalaasetu</Link></li>
+              <li><Link href="/marketplace" className="hover:text-white">Marketplace</Link></li>
+              <li><Link href="/artisans" className="hover:text-white">Meet Artisans</Link></li>
+              <li><Link href="/bulk-orders" className="hover:text-white">Bulk Orders</Link></li>
+              <li><Link href="/learn" className="hover:text-white">Learning Center</Link></li>
+            </ul>
+          </div>
+
+          <div className="space-y-2.5">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[#F6DFA2]">Support</h3>
+            <ul className="space-y-2 text-[#E5DACA]">
+              <li><Link href="/contact" className="hover:text-white">Contact</Link></li>
+              <li><Link href="/help" className="hover:text-white">Help Centre</Link></li>
+              <li><Link href="/help#shipping" className="hover:text-white">Shipping Information</Link></li>
+              <li><Link href="/help#returns" className="hover:text-white">Return Policy</Link></li>
+            </ul>
+          </div>
+
+          <div className="space-y-2.5">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[#F6DFA2]">Legal</h3>
+            <ul className="space-y-2 text-[#E5DACA]">
+              <li><Link href="/help#privacy" className="hover:text-white">Privacy Policy</Link></li>
+              <li><Link href="/help#terms" className="hover:text-white">Terms and Conditions</Link></li>
+            </ul>
+          </div>
+
+          <div className="space-y-2.5">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[#F6DFA2]">Portals & Social</h3>
+            <ul className="space-y-2 text-[#E5DACA]">
+              <li><Link href="/customer/dashboard" className="hover:text-white">Customer Dashboard</Link></li>
+              <li><Link href="/artisan/dashboard" className="hover:text-white">Artisan Studio</Link></li>
+              <li><Link href="/admin/dashboard" className="hover:text-white">Admin Console</Link></li>
+              <li><Link href="/coordinator/dashboard" className="hover:text-white">Coordinator Desk</Link></li>
+              <li className="flex flex-wrap gap-3 pt-1 text-xs font-semibold text-[#F6DFA2]">
+                <a href="https://instagram.com" target="_blank" rel="noopener noreferrer" className="hover:underline">Instagram</a>
+                <a href="https://youtube.com" target="_blank" rel="noopener noreferrer" className="hover:underline">YouTube</a>
+                <a href="https://whatsapp.com" target="_blank" rel="noopener noreferrer" className="hover:underline">WhatsApp</a>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div className="mx-auto mt-10 max-w-7xl border-t border-white/10 px-4 pt-6 text-center text-xs text-[#C7B7A3] sm:px-6">
+        © {new Date().getFullYear()} Kalaasetu. Crafted for Indian village artisans.
       </div>
     </footer>
   );

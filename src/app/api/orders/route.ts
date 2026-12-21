@@ -1,26 +1,38 @@
 import { NextResponse } from "next/server";
 import { createOrder, listOrders } from "@/lib/data/store";
-import { getCurrentUser } from "@/lib/auth";
+import { canAccessArtisanRecord, resolveActor } from "@/lib/authz";
 import { logActivity } from "@/lib/activity-log";
+import { validateFullName, validateIndianPhone, validateQuantity } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
+  const actor = await resolveActor();
+  if (!actor.session && !actor.isAdmin) {
+    return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  }
+
   const url = new URL(req.url);
-  const customerPhone = url.searchParams.get("customer_phone") || undefined;
   const artisanId = url.searchParams.get("artisan_id") || undefined;
-  const sessionUser = await getCurrentUser();
 
-  const orders = await listOrders({
-    customer_phone: customerPhone || (sessionUser?.role === "customer" ? sessionUser.phone : undefined),
-    artisan_id: artisanId,
-  });
+  if (actor.isAdminRole) {
+    return NextResponse.json({ orders: await listOrders({ artisan_id: artisanId }) });
+  }
 
+  if (actor.session?.role === "artisan") {
+    const all = await listOrders();
+    const own = all.filter((o) => canAccessArtisanRecord(actor, o.artisan_id));
+    return NextResponse.json({ orders: own });
+  }
+
+  // Customers may strictly see only their own orders (ignore spoofed query params)
+  const orders = await listOrders({ customer_phone: actor.userPhone || "__none__" });
   return NextResponse.json({ orders });
 }
 
 export async function POST(req: Request) {
   try {
+    const actor = await resolveActor();
     const body = (await req.json().catch(() => ({}))) as {
       product_id?: string;
       customer_phone?: string;
@@ -31,19 +43,21 @@ export async function POST(req: Request) {
       delivery_lng?: number | null;
     };
 
-    const cleanPhone = (body.customer_phone || "").replace(/\D/g, "").slice(-10);
-    if (!body.product_id || cleanPhone.length < 10) {
-      return NextResponse.json(
-        { error: "product_id and valid 10-digit customer_phone are required." },
-        { status: 400 }
-      );
+    if (!body.product_id) {
+      return NextResponse.json({ error: "product_id is required." }, { status: 400 });
     }
+    const phoneRes = validateIndianPhone(body.customer_phone || actor.userPhone || "");
+    if (!phoneRes.ok) return NextResponse.json({ error: phoneRes.error }, { status: 400 });
+
+    const nameRes = validateFullName(body.customer_name || actor.session?.full_name || "Customer");
+    const qtyRes = validateQuantity(body.quantity ?? 1, 1, 1000);
+    if (!qtyRes.ok) return NextResponse.json({ error: qtyRes.error }, { status: 400 });
 
     const order = await createOrder({
       product_id: body.product_id,
-      customer_phone: cleanPhone,
-      customer_name: body.customer_name || "Customer",
-      quantity: Math.max(1, Math.round(Number(body.quantity) || 1)),
+      customer_phone: phoneRes.value!,
+      customer_name: nameRes.ok ? nameRes.value! : "Customer",
+      quantity: qtyRes.value!,
       delivery_address: body.delivery_address || null,
       delivery_lat: body.delivery_lat ?? null,
       delivery_lng: body.delivery_lng ?? null,
