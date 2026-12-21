@@ -14,10 +14,12 @@ import {
   UserPlus,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
+import { getPagesText } from "@/lib/i18n/pages-strings";
 import type {
   Artisan,
   BulkEnquiryWithProduct,
   EnquiryWithProduct,
+  LanguageCode,
   OrderStatus,
   OrderWithDetails,
   Product,
@@ -32,15 +34,8 @@ const ORDER_STATUSES: OrderStatus[] = [
   "delivered",
 ];
 
-function statusLabel(status: OrderStatus, isKn: boolean): string {
-  const map: Record<OrderStatus, { en: string; kn: string }> = {
-    placed: { en: "Order placed", kn: "ಆರ್ಡರ್ ಮಾಡಲಾಗಿದೆ" },
-    confirmed: { en: "Confirmed", kn: "ದೃಢಪಡಿಸಲಾಗಿದೆ" },
-    shipped: { en: "Shipped", kn: "ಕಳುಹಿಸಲಾಗಿದೆ" },
-    out_for_delivery: { en: "Out for delivery", kn: "ತಲುಪಿಸಲು ಹೊರಟಿದೆ" },
-    delivered: { en: "Delivered", kn: "ತಲುಪಿಸಲಾಗಿದೆ" },
-  };
-  return isKn ? map[status].kn : map[status].en;
+function statusLabel(status: OrderStatus, lang: LanguageCode): string {
+  return getPagesText(lang).orderStatus[status] || status;
 }
 
 function statusPillClass(status: string): string {
@@ -103,9 +98,7 @@ export function DashboardClient({
         )
       );
       void speak(
-        isKn
-          ? `ಆರ್ಡರ್ ಸ್ಥಿತಿ: ${statusLabel(nextStatus, true)}`
-          : `Order status updated to ${statusLabel(nextStatus, false)}`
+        `${getPagesText(lang).orderStatus[nextStatus]}`
       );
     } finally {
       setUpdatingId(null);
@@ -183,7 +176,7 @@ export function DashboardClient({
                         <span
                           className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${statusPillClass(ord.status)}`}
                         >
-                          {statusLabel(ord.status, isKn)}
+                          {statusLabel(ord.status, lang)}
                         </span>
                       </div>
                       <h3 className="text-lg font-bold text-[#2B1D14]">{title}</h3>
@@ -371,7 +364,7 @@ export function DashboardClient({
                       <span
                         className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${statusPillClass(ord.status)}`}
                       >
-                        {statusLabel(ord.status, isKn)}
+                        {statusLabel(ord.status, lang)}
                       </span>
                     </div>
                     <h3 className="text-lg font-bold text-[#2B1D14]">{title}</h3>
@@ -403,7 +396,7 @@ export function DashboardClient({
                     >
                       {ORDER_STATUSES.map((st) => (
                         <option key={st} value={st}>
-                          {statusLabel(st, isKn)}
+                          {statusLabel(st, lang)}
                         </option>
                       ))}
                     </select>

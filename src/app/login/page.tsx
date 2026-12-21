@@ -5,10 +5,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff, LogIn, ShieldCheck } from "lucide-react";
 import { useApp } from "@/context/AppContext";
+import { getPagesText } from "@/lib/i18n/pages-strings";
 
 export default function LoginPage() {
   const router = useRouter();
-  const { setSessionUser, setEasyMode, setLang, refreshCartCount } = useApp();
+  const { setSessionUser, setEasyMode, setLang, refreshCartCount, lang } = useApp();
+  const t = getPagesText(lang).login;
 
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
@@ -21,7 +23,7 @@ export default function LoginPage() {
     e.preventDefault();
     setError("");
     if (!identifier.trim() || !password) {
-      setError("Please enter your email/mobile number and password.");
+      setError(t.missingFields);
       return;
     }
 
@@ -74,29 +76,29 @@ export default function LoginPage() {
     <div className="mx-auto max-w-md py-4">
       <div className="space-y-6 rounded-[2rem] border border-[#E5DACA] bg-white p-6 shadow-sm sm:p-8">
         <div className="space-y-1.5 text-center">
-          <h1 className="font-display text-3xl font-bold text-[#2B1D14]">Welcome Back</h1>
+          <h1 className="font-display text-3xl font-bold text-[#2B1D14]">{t.title}</h1>
           <p className="text-sm text-[#685547]">
-            Sign in with your registered email or Indian mobile number.
+            {t.subtitle}
           </p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <label className="block space-y-1.5 text-sm font-bold text-[#2B1D14]">
-            <span>Email or Mobile Number</span>
+            <span>{t.identifierLabel}</span>
             <input
               required
               type="text"
               autoComplete="username"
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}
-              placeholder="name@example.com or 9845011223"
+              placeholder={t.identifierPlaceholder}
               className="min-h-12 w-full rounded-2xl border-2 border-[#E5DACA] bg-[#FAF6F0] px-4 text-base text-[#2B1D14]"
             />
           </label>
 
           <div className="space-y-1.5">
             <label htmlFor="login-password" className="block text-sm font-bold text-[#2B1D14]">
-              Password
+              {t.passwordLabel}
             </label>
             <div className="relative">
               <input
@@ -106,7 +108,7 @@ export default function LoginPage() {
                 autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter your password"
+                placeholder={t.passwordPlaceholder}
                 className="min-h-12 w-full rounded-2xl border-2 border-[#E5DACA] bg-[#FAF6F0] pl-4 pr-12 text-base text-[#2B1D14]"
               />
               <button
@@ -128,10 +130,10 @@ export default function LoginPage() {
                 onChange={(e) => setRememberMe(e.target.checked)}
                 className="h-4 w-4 rounded border-[#E5DACA]"
               />
-              <span>Remember me</span>
+              <span>{t.rememberMe}</span>
             </label>
             <Link href="/forgot-password" className="font-bold text-[#1F3A5F] hover:underline">
-              Forgot password?
+              {t.forgotPassword}
             </Link>
           </div>
 
@@ -147,7 +149,7 @@ export default function LoginPage() {
             className="inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-[#B85A3A] text-base font-bold text-white shadow hover:bg-[#974327] disabled:opacity-60"
           >
             <LogIn className="h-5 w-5" />
-            <span>{loading ? "Signing in..." : "Login"}</span>
+            <span>{loading ? t.submitting : t.submitBtn}</span>
           </button>
         </form>
 
@@ -160,9 +162,9 @@ export default function LoginPage() {
             </Link>
           </p>
           <p>
-            New to Kalaasetu?{" "}
+            {t.noAccount}{" "}
             <Link href="/signup" className="font-bold text-[#B85A3A] hover:underline">
-              Create an account
+              {t.createAccount}
             </Link>
           </p>
           <p>

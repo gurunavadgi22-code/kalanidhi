@@ -4,10 +4,12 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, Package, Send } from "lucide-react";
 import { useApp } from "@/context/AppContext";
+import { getPagesText } from "@/lib/i18n/pages-strings";
 import type { ProductWithArtisan } from "@/lib/types";
 
 export default function BulkOrdersLandingPage() {
-  const { sessionUser, userPhone } = useApp();
+  const { sessionUser, userPhone, lang } = useApp();
+  const t = getPagesText(lang).bulk;
   const [products, setProducts] = useState<ProductWithArtisan[]>([]);
   const [productId, setProductId] = useState("");
   const [customerName, setCustomerName] = useState(sessionUser?.full_name || "");
@@ -69,13 +71,13 @@ export default function BulkOrdersLandingPage() {
     <div className="mx-auto max-w-4xl space-y-6">
       <header className="rounded-[2rem] bg-[#1F3A5F] p-6 text-white shadow-sm sm:p-8">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-bold uppercase text-[#F6DFA2]">
-          <Package className="h-3.5 w-3.5" /> Wholesale & Event Sourcing
+          <Package className="h-3.5 w-3.5" /> {t.badge}
         </span>
         <h1 className="mt-3 font-display text-3xl font-bold sm:text-4xl">
-          Bulk Orders & Official Quotations
+          {t.title}
         </h1>
         <p className="mt-2 max-w-2xl text-sm text-[#E2E8F0] sm:text-base">
-          Request quantities of 10+ directly from artisans. Prices and delivery dates are quoted by the artisan — never artificially guaranteed upfront.
+          {t.subtitle}
         </p>
       </header>
 
@@ -83,25 +85,25 @@ export default function BulkOrdersLandingPage() {
         <div className="space-y-4 rounded-3xl border-2 border-[#2C5E3B] bg-white p-8 text-center shadow-sm">
           <CheckCircle2 className="mx-auto h-14 w-14 text-[#2C5E3B]" />
           <h2 className="font-display text-2xl font-bold text-[#2B1D14]">
-            Quotation Request Submitted
+            {t.successTitle}
           </h2>
           <p className="font-mono text-lg font-extrabold text-[#1F3A5F]">{createdReq}</p>
           <p className="text-sm text-[#685547]">
-            The artisan will review inventory and send an official quotation with unit price, delivery charges, and production time.
+            {t.successDesc}
           </p>
           <div className="flex flex-wrap justify-center gap-3 pt-2">
             <Link
               href="/customer/bulk-orders"
               className="inline-flex min-h-12 items-center rounded-full bg-[#1F3A5F] px-6 text-sm font-bold text-white"
             >
-              View My Bulk Requests
+              {t.viewRequests}
             </Link>
             <button
               type="button"
               onClick={() => setCreatedReq(null)}
               className="inline-flex min-h-12 items-center rounded-full border border-[#E5DACA] px-6 text-sm font-bold text-[#2B1D14]"
             >
-              New Request
+              {t.newRequest}
             </button>
           </div>
         </div>
@@ -111,7 +113,7 @@ export default function BulkOrdersLandingPage() {
           className="space-y-4 rounded-3xl border border-[#E5DACA] bg-white p-6 shadow-sm sm:p-8"
         >
           <h2 className="font-display text-2xl font-bold text-[#2B1D14]">
-            Request a Quotation
+            {t.formTitle}
           </h2>
           {error && (
             <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">
@@ -121,7 +123,7 @@ export default function BulkOrdersLandingPage() {
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <label className="space-y-1.5 text-sm font-bold text-[#2B1D14] sm:col-span-2">
-              <span>Select Product</span>
+              <span>{t.productLabel}</span>
               <select
                 value={productId}
                 onChange={(e) => setProductId(e.target.value)}
@@ -136,7 +138,7 @@ export default function BulkOrdersLandingPage() {
             </label>
 
             <label className="space-y-1.5 text-sm font-bold text-[#2B1D14]">
-              <span>Full Name</span>
+              <span>{t.nameLabel}</span>
               <input
                 required
                 type="text"
@@ -148,7 +150,7 @@ export default function BulkOrdersLandingPage() {
             </label>
 
             <label className="space-y-1.5 text-sm font-bold text-[#2B1D14]">
-              <span>Mobile Number (+91)</span>
+              <span>{t.phoneLabel}</span>
               <input
                 required
                 type="tel"
@@ -161,7 +163,7 @@ export default function BulkOrdersLandingPage() {
             </label>
 
             <label className="space-y-1.5 text-sm font-bold text-[#2B1D14]">
-              <span>Quantity (minimum 10)</span>
+              <span>{t.quantityLabel}</span>
               <input
                 required
                 type="number"
@@ -173,20 +175,20 @@ export default function BulkOrdersLandingPage() {
             </label>
 
             <label className="space-y-1.5 text-sm font-bold text-[#2B1D14]">
-              <span>Unit</span>
+              <span>{t.unitLabel}</span>
               <select
                 value={unit}
                 onChange={(e) => setUnit(e.target.value)}
                 className="min-h-12 w-full rounded-xl border border-[#E5DACA] bg-[#FAF6F0] px-3.5 text-base"
               >
-                <option value="pieces">Pieces</option>
-                <option value="sets">Sets</option>
-                <option value="meters">Meters</option>
+                <option value="pieces">{t.units.pieces}</option>
+                <option value="sets">{t.units.sets}</option>
+                <option value="meters">{t.units.meters}</option>
               </select>
             </label>
 
             <label className="space-y-1.5 text-sm font-bold text-[#2B1D14]">
-              <span>Delivery Location</span>
+              <span>{t.locationLabel}</span>
               <input
                 required
                 type="text"
@@ -198,7 +200,7 @@ export default function BulkOrdersLandingPage() {
             </label>
 
             <label className="space-y-1.5 text-sm font-bold text-[#2B1D14]">
-              <span>Target Date (optional)</span>
+              <span>{t.targetDateLabel}</span>
               <input
                 type="date"
                 value={targetDate}
@@ -208,7 +210,7 @@ export default function BulkOrdersLandingPage() {
             </label>
 
             <label className="space-y-1.5 text-sm font-bold text-[#2B1D14] sm:col-span-2">
-              <span>Custom Requirements</span>
+              <span>{t.reqLabel}</span>
               <textarea
                 rows={3}
                 value={requirements}
@@ -225,7 +227,7 @@ export default function BulkOrdersLandingPage() {
             className="inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-[#B85A3A] px-6 text-base font-bold text-white shadow hover:bg-[#974327] disabled:opacity-60"
           >
             <Send className="h-5 w-5" />
-            <span>{submitting ? "Submitting..." : "Submit Bulk Quotation Request"}</span>
+            <span>{submitting ? t.submitting : t.submitBtn}</span>
           </button>
         </form>
       )}

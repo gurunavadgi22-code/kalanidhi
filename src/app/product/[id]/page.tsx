@@ -151,6 +151,10 @@ function ProductDetailContent({ id }: { id: string }) {
             materialCost={product.material_cost}
             labourHours={product.labour_hours}
             artisanHourlyWage={product.artisan_hourly_wage}
+            productId={product.id}
+            category={product.category}
+            title={product.title_en}
+            onSaved={(updated) => setProduct((prev) => (prev ? { ...prev, ...updated } : prev))}
           />
 
           {/* Artisan card */}

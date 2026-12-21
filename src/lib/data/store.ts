@@ -325,6 +325,52 @@ export async function createProduct(input: Omit<Product, "id" | "created_at">): 
   return record;
 }
 
+export async function updateProduct(
+  id: string,
+  patch: Partial<
+    Pick<
+      Product,
+      | "title_en"
+      | "title_kn"
+      | "description_en"
+      | "description_kn"
+      | "category"
+      | "price_min"
+      | "price_max"
+      | "price_breakdown"
+      | "material_cost"
+      | "labour_hours"
+      | "artisan_hourly_wage"
+      | "artisan_cost_price"
+      | "artisan_final_price"
+      | "ai_suggested_price_min"
+      | "ai_suggested_price_max"
+    >
+  >
+): Promise<Product | null> {
+  const cleanPatch = Object.fromEntries(
+    Object.entries(patch).filter(([, v]) => v !== undefined)
+  );
+
+  const supabase = getSupabaseServerClient();
+  if (supabase) {
+    const { data, error } = await supabase
+      .from("products")
+      .update(cleanPatch)
+      .eq("id", id)
+      .select()
+      .maybeSingle();
+    if (!error && data) return data as Product;
+  }
+
+  const db = readLocalDb();
+  const idx = db.products.findIndex((p) => p.id === id);
+  if (idx === -1) return null;
+  db.products[idx] = { ...db.products[idx], ...cleanPatch } as Product;
+  writeLocalDb(db);
+  return db.products[idx];
+}
+
 export async function listProductsByArtisan(artisanId: string): Promise<Product[]> {
   const supabase = getSupabaseServerClient();
   if (supabase) {

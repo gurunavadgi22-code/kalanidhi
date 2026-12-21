@@ -6,12 +6,14 @@ import { useRouter } from "next/navigation";
 import { Mic, ShieldCheck, Store } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { LANGUAGE_OPTIONS } from "@/lib/i18n/translations";
+import { getPagesText } from "@/lib/i18n/pages-strings";
 import { validateEmail, validateFullName, validateIndianPhone, validatePassword } from "@/lib/validation";
 import type { LanguageCode } from "@/lib/types";
 
 export default function ArtisanRegisterPage() {
   const router = useRouter();
   const { lang, setLang, setEasyMode, setSessionUser, speak } = useApp();
+  const t = getPagesText(lang).artisanRegister;
 
   const [fullName, setFullName] = useState("");
   const [shopName, setShopName] = useState("");
@@ -91,17 +93,16 @@ export default function ArtisanRegisterPage() {
     <div className="mx-auto max-w-2xl space-y-6 py-2">
       <div className="rounded-[2rem] bg-[#2C5E3B] p-6 text-white shadow-sm sm:p-8">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-[#F6DFA2]">
-          <Mic className="h-3.5 w-3.5" /> Easy Mode Enabled Automatically
+          <Mic className="h-3.5 w-3.5" /> {t.badge}
         </span>
         <h1 className="mt-3 font-display text-3xl font-bold">
-          Artisan Registration · ಕಲಾವಿದ ನೋಂದಣಿ
+          {t.title}
         </h1>
         <p className="mt-1.5 text-sm text-[#E9F2EC]">
-          Want voice-guided setup without typing? You can also use{" "}
+          {t.voiceHint}{" "}
           <Link href="/onboarding" className="font-bold underline text-[#F6DFA2]">
-            Voice Onboarding (/onboarding)
+            /onboarding
           </Link>
-          .
         </p>
       </div>
 
@@ -117,7 +118,7 @@ export default function ArtisanRegisterPage() {
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <label className="space-y-1 text-sm font-bold text-[#2B1D14]">
-            <span>Full Name *</span>
+            <span>{t.fullName}</span>
             <input
               required
               type="text"
@@ -128,7 +129,7 @@ export default function ArtisanRegisterPage() {
             />
           </label>
           <label className="space-y-1 text-sm font-bold text-[#2B1D14]">
-            <span>Shop / Studio Name</span>
+            <span>{t.shopName}</span>
             <input
               type="text"
               value={shopName}
@@ -138,7 +139,7 @@ export default function ArtisanRegisterPage() {
             />
           </label>
           <label className="space-y-1 text-sm font-bold text-[#2B1D14]">
-            <span>Village / Town</span>
+            <span>{t.village}</span>
             <input
               required
               type="text"
@@ -149,7 +150,7 @@ export default function ArtisanRegisterPage() {
             />
           </label>
           <label className="space-y-1 text-sm font-bold text-[#2B1D14]">
-            <span>District</span>
+            <span>{t.district}</span>
             <input
               required
               type="text"
@@ -159,7 +160,7 @@ export default function ArtisanRegisterPage() {
             />
           </label>
           <label className="space-y-1 text-sm font-bold text-[#2B1D14]">
-            <span>Craft Specialty</span>
+            <span>{t.craftSpecialty}</span>
             <select
               value={craftSpecialty}
               onChange={(e) => setCraftSpecialty(e.target.value)}
@@ -174,7 +175,7 @@ export default function ArtisanRegisterPage() {
             </select>
           </label>
           <label className="space-y-1 text-sm font-bold text-[#2B1D14]">
-            <span>Years of Experience</span>
+            <span>{t.experienceYears}</span>
             <input
               type="number"
               min={0}
@@ -185,7 +186,7 @@ export default function ArtisanRegisterPage() {
             />
           </label>
           <label className="space-y-1 text-sm font-bold text-[#2B1D14]">
-            <span>Indian Mobile (+91) *</span>
+            <span>{t.phone}</span>
             <input
               required
               type="tel"
@@ -197,7 +198,7 @@ export default function ArtisanRegisterPage() {
             />
           </label>
           <label className="space-y-1 text-sm font-bold text-[#2B1D14]">
-            <span>Email Address *</span>
+            <span>{t.email}</span>
             <input
               required
               type="email"
@@ -208,7 +209,7 @@ export default function ArtisanRegisterPage() {
             />
           </label>
           <label className="space-y-1 text-sm font-bold text-[#2B1D14]">
-            <span>Preferred Language</span>
+            <span>{t.preferredLang}</span>
             <select
               value={preferredLang}
               onChange={(e) => setPreferredLang(e.target.value as LanguageCode)}
@@ -222,7 +223,7 @@ export default function ArtisanRegisterPage() {
             </select>
           </label>
           <label className="space-y-1 text-sm font-bold text-[#2B1D14]">
-            <span>Password (min 8 chars) *</span>
+            <span>{t.password}</span>
             <input
               required
               type="password"
@@ -236,7 +237,7 @@ export default function ArtisanRegisterPage() {
 
         <p className="flex items-center gap-1.5 text-xs text-[#685547]">
           <ShieldCheck className="h-4 w-4 shrink-0 text-[#2C5E3B]" />
-          New artisan profiles start as Pending Verification until reviewed by an authorized administrator.
+          {t.note}
         </p>
 
         <button
@@ -245,7 +246,7 @@ export default function ArtisanRegisterPage() {
           className="inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-[#2C5E3B] text-base font-bold text-white shadow hover:opacity-95 disabled:opacity-60"
         >
           <Store className="h-5 w-5" />
-          <span>{submitting ? "Registering..." : "Create Artisan Account"}</span>
+          <span>{submitting ? t.submitting : t.submitBtn}</span>
         </button>
       </form>
     </div>

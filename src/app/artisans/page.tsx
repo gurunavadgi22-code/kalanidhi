@@ -3,9 +3,13 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Award, MapPin, Search, ShieldCheck } from "lucide-react";
+import { useApp } from "@/context/AppContext";
+import { getPagesText } from "@/lib/i18n/pages-strings";
 import type { Artisan } from "@/lib/types";
 
 export default function ArtisansDirectoryPage() {
+  const { lang } = useApp();
+  const t = getPagesText(lang).artisans;
   const [artisans, setArtisans] = useState<Artisan[]>([]);
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
@@ -28,10 +32,10 @@ export default function ArtisansDirectoryPage() {
     <div className="space-y-6">
       <header className="space-y-2">
         <h1 className="font-display text-3xl font-bold text-[#2B1D14] sm:text-4xl">
-          Regional Artisans Directory
+          {t.title}
         </h1>
         <p className="text-base text-[#685547]">
-          Discover traditional craftsmen across Belagavi and surrounding villages. Exact home addresses are kept private.
+          {t.subtitle}
         </p>
       </header>
 
@@ -41,8 +45,8 @@ export default function ArtisansDirectoryPage() {
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search by village, district, or craft..."
-          aria-label="Search artisans"
+          placeholder={t.searchPlaceholder}
+          aria-label={t.searchAria}
           className="min-h-12 w-full rounded-full border-2 border-[#E5DACA] bg-white pl-12 pr-4 text-base text-[#2B1D14]"
         />
       </div>
@@ -55,7 +59,7 @@ export default function ArtisansDirectoryPage() {
         </div>
       ) : filtered.length === 0 ? (
         <div className="rounded-3xl border border-[#E5DACA] bg-white p-10 text-center text-[#685547]">
-          No artisans matched your search.
+          {t.empty}
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -77,7 +81,7 @@ export default function ArtisansDirectoryPage() {
                   <p className="truncate text-sm font-semibold text-[#B85A3A]">{art.craft}</p>
                   <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-[#2C5E3B]/10 px-2.5 py-0.5 text-[11px] font-bold text-[#2C5E3B]">
                     <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                    Belagavi Pilot
+                    {t.pilotBadge}
                   </span>
                 </div>
               </div>
@@ -86,7 +90,7 @@ export default function ArtisansDirectoryPage() {
                   <MapPin className="h-3.5 w-3.5 text-[#B85A3A]" /> {art.place}
                 </span>
                 <span className="inline-flex items-center gap-1">
-                  <Award className="h-3.5 w-3.5 text-[#2C5E3B]" /> {art.experience} yrs experience
+                  <Award className="h-3.5 w-3.5 text-[#2C5E3B]" /> {art.experience} {t.yrsExp}
                 </span>
               </div>
               <p className="line-clamp-2 text-sm text-[#685547]">{art.skills}</p>

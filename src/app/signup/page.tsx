@@ -12,12 +12,14 @@ import {
   validatePassword,
 } from "@/lib/validation";
 import { LANGUAGE_OPTIONS } from "@/lib/i18n/translations";
+import { getPagesText } from "@/lib/i18n/pages-strings";
 import { useApp } from "@/context/AppContext";
 import type { LanguageCode } from "@/lib/types";
 
 export default function SignupPage() {
   const router = useRouter();
   const { setSessionUser, setLang, setEasyMode, lang } = useApp();
+  const t = getPagesText(lang).signup;
 
   const [role, setRole] = useState<"customer" | "artisan">("customer");
   const [fullName, setFullName] = useState("");
@@ -102,9 +104,9 @@ export default function SignupPage() {
     <div className="mx-auto max-w-xl py-4">
       <div className="space-y-6 rounded-[2rem] border border-[#E5DACA] bg-white p-6 shadow-sm sm:p-8">
         <div className="space-y-1.5">
-          <h1 className="font-display text-3xl font-bold text-[#2B1D14]">Create Your Account</h1>
+          <h1 className="font-display text-3xl font-bold text-[#2B1D14]">{t.title}</h1>
           <p className="text-sm text-[#685547]">
-            Admin & coordinator accounts are provisioned securely by authorized administrators only.
+            {t.subtitle}
           </p>
         </div>
 
@@ -116,7 +118,7 @@ export default function SignupPage() {
               role === "customer" ? "bg-[#1F3A5F] text-white shadow" : "text-[#2B1D14]"
             }`}
           >
-            <ShoppingBag className="h-4 w-4" /> Customer
+            <ShoppingBag className="h-4 w-4" /> {t.customerRole}
           </button>
           <button
             type="button"
@@ -125,14 +127,14 @@ export default function SignupPage() {
               role === "artisan" ? "bg-[#2C5E3B] text-white shadow" : "text-[#2B1D14]"
             }`}
           >
-            <Store className="h-4 w-4" /> Artisan
+            <Store className="h-4 w-4" /> {t.artisanRole}
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="mb-1 block text-sm font-bold text-[#2B1D14]" htmlFor="su-name">
-              Full Name (Kannada, English, Hindi, Marathi supported)
+              {t.fullNameLabel}
             </label>
             <input
               id="su-name"
@@ -149,7 +151,7 @@ export default function SignupPage() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-sm font-bold text-[#2B1D14]" htmlFor="su-email">
-                Email Address
+                {t.emailLabel}
               </label>
               <input
                 id="su-email"
@@ -165,7 +167,7 @@ export default function SignupPage() {
 
             <div>
               <label className="mb-1 block text-sm font-bold text-[#2B1D14]" htmlFor="su-phone">
-                Indian Mobile (+91)
+                {t.phoneLabel}
               </label>
               <input
                 id="su-phone"
@@ -183,7 +185,7 @@ export default function SignupPage() {
 
           <div>
             <label className="mb-1 block text-sm font-bold text-[#2B1D14]" htmlFor="su-lang">
-              Preferred Language
+              {t.langLabel}
             </label>
             <select
               id="su-lang"
@@ -202,7 +204,7 @@ export default function SignupPage() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-sm font-bold text-[#2B1D14]" htmlFor="su-pass">
-                Password
+                {t.passwordLabel}
               </label>
               <div className="relative">
                 <input
@@ -246,7 +248,7 @@ export default function SignupPage() {
 
             <div>
               <label className="mb-1 block text-sm font-bold text-[#2B1D14]" htmlFor="su-confirm">
-                Confirm Password
+                {t.confirmPasswordLabel}
               </label>
               <input
                 id="su-confirm"
@@ -275,14 +277,14 @@ export default function SignupPage() {
             className="inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-[#B85A3A] text-base font-bold text-white shadow hover:bg-[#974327] disabled:opacity-50"
           >
             <UserPlus className="h-5 w-5" />
-            <span>{submitting ? "Creating account..." : "Create Account"}</span>
+            <span>{submitting ? t.submitting : t.submitBtn}</span>
           </button>
         </form>
 
         <p className="text-center text-sm text-[#685547]">
-          Already have an account?{" "}
+          {t.haveAccount}{" "}
           <Link href="/login" className="font-bold text-[#1F3A5F] hover:underline">
-            Login here
+            {t.loginLink}
           </Link>
         </p>
       </div>
