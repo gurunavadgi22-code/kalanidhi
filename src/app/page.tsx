@@ -17,31 +17,26 @@ import {
   Users,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
+import { getPortalText } from "@/lib/i18n/portal-strings";
 import { openKalaaAI } from "@/lib/utils/ai-events";
 import type { Artisan, ProductWithArtisan } from "@/lib/types";
 
 const FEATURED_CATEGORIES = [
-  { name: "Handicrafts", img: "/images/products/kasuti-runner.jpg", href: "/marketplace?category=embroidery" },
-  { name: "Pottery", img: "/images/products/terracotta-matka.jpg", href: "/marketplace?category=terracotta" },
-  { name: "Textiles", img: "/images/products/indigo-saree.jpg", href: "/marketplace?category=handloom-saree" },
-  { name: "Wooden Crafts", img: "/images/products/wooden-toys.jpg", href: "/marketplace?category=wooden-craft" },
-  { name: "Terracotta Diyas", img: "/images/products/terracotta-diyas.jpg", href: "/marketplace?category=terracotta" },
-  { name: "Handmade Jewellery", img: "/images/products/silk-bangles.jpg", href: "/marketplace?category=handmade-jewellery" },
-  { name: "Bamboo Products", img: "/images/products/bamboo-basket.jpg", href: "/marketplace?category=bamboo-craft" },
-  { name: "Home Decor", img: "/images/products/bamboo-lamp.jpg", href: "/marketplace?category=home-decor" },
-];
-
-const BULK_SEGMENTS = [
-  "Wholesale Buyers",
-  "Hotels & Resorts",
-  "Retail Shops",
-  "Corporate Gifting",
-  "Event Organisers",
+  { id: "embroidery", img: "/images/products/kasuti-runner.jpg", href: "/marketplace?category=embroidery" },
+  { id: "terracotta", img: "/images/products/terracotta-matka.jpg", href: "/marketplace?category=terracotta" },
+  { id: "handloom-saree", img: "/images/products/indigo-saree.jpg", href: "/marketplace?category=handloom-saree" },
+  { id: "wooden-craft", img: "/images/products/wooden-toys.jpg", href: "/marketplace?category=wooden-craft" },
+  { id: "traditional-painting", img: "/images/products/terracotta-diyas.jpg", href: "/marketplace?category=terracotta" },
+  { id: "handmade-jewellery", img: "/images/products/silk-bangles.jpg", href: "/marketplace?category=handmade-jewellery" },
+  { id: "bamboo-craft", img: "/images/products/bamboo-basket.jpg", href: "/marketplace?category=bamboo-craft" },
+  { id: "home-decor", img: "/images/products/bamboo-lamp.jpg", href: "/marketplace?category=home-decor" },
 ];
 
 export default function HomePage() {
   const { lang, refreshCartCount } = useApp();
   const isKn = lang === "kn-IN";
+  const portal = getPortalText(lang);
+  const t = portal.home;
 
   const [products, setProducts] = useState<ProductWithArtisan[]>([]);
   const [artisans, setArtisans] = useState<Artisan[]>([]);
@@ -73,7 +68,7 @@ export default function HomePage() {
       body: JSON.stringify({ product_id: productId, quantity: 1 }),
     });
     if (res.status === 401) {
-      flashMsg("Please log in as a customer to add items to your cart.");
+      flashMsg(t.toastLoginCart);
       return;
     }
     if (!res.ok) {
@@ -82,7 +77,7 @@ export default function HomePage() {
       return;
     }
     await refreshCartCount();
-    flashMsg("Added to your shopping cart!");
+    flashMsg(t.toastAddedCart);
   };
 
   const handleWishlist = async (productId: string) => {
@@ -92,7 +87,7 @@ export default function HomePage() {
       body: JSON.stringify({ product_id: productId }),
     });
     if (res.status === 401) {
-      flashMsg("Please log in to save favorites to your wishlist.");
+      flashMsg(t.toastLoginWish);
       return;
     }
     const d = (await res.json()) as { wishlisted?: boolean };
@@ -102,7 +97,7 @@ export default function HomePage() {
       else next.delete(productId);
       return next;
     });
-    flashMsg(d.wishlisted ? "Saved to Wishlist!" : "Removed from Wishlist.");
+    flashMsg(d.wishlisted ? t.toastSavedWish : t.toastRemovedWish);
   };
 
   const featuredProducts = products.slice(0, 8);
@@ -140,15 +135,15 @@ export default function HomePage() {
           <div className="space-y-6 lg:col-span-7">
             <span className="inline-flex items-center gap-2 rounded-full border border-[#F6DFA2]/40 bg-white/10 px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-[#F6DFA2] backdrop-blur">
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              Kalaasetu · ನಿಮ್ಮ ಕಲೆ, ನಿಮ್ಮ ಭಾಷೆ, ನಿಮ್ಮ ಮಾರುಕಟ್ಟೆ
+              {t.heroBadge}
             </span>
 
             <h1 className="font-display text-4xl font-bold leading-[1.1] tracking-tight text-white sm:text-5xl lg:text-6xl">
-              Where Indian Craftsmanship Meets the World
+              {t.heroTitle}
             </h1>
 
             <p className="max-w-2xl text-base leading-relaxed text-[#EFE5D8] sm:text-lg">
-              Discover authentic handmade treasures, support rural artisans and bring traditional craftsmanship into your everyday life.
+              {t.heroDesc}
             </p>
 
             <div className="flex flex-wrap gap-3 pt-2">
@@ -157,14 +152,14 @@ export default function HomePage() {
                 className="inline-flex min-h-14 items-center gap-2 rounded-full bg-[#B85A3A] px-8 text-base font-bold text-white shadow-lg transition hover:bg-[#974327]"
               >
                 <Store className="h-5 w-5" aria-hidden="true" />
-                Explore Marketplace
+                {t.exploreCta}
               </Link>
               <Link
                 href="/artisan/register"
                 className="inline-flex min-h-14 items-center gap-2 rounded-full border-2 border-[#F6DFA2] bg-white/10 px-8 text-base font-bold text-white backdrop-blur transition hover:bg-[#F6DFA2] hover:text-[#211610]"
               >
                 <Mic className="h-5 w-5" aria-hidden="true" />
-                Become an Artisan
+                {t.becomeArtisanCta}
               </Link>
             </div>
           </div>
@@ -186,38 +181,41 @@ export default function HomePage() {
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="space-y-1.5">
               <span className="text-xs font-bold uppercase tracking-widest text-[#B85A3A]">
-                Curated Heritage
+                {t.catEyebrow}
               </span>
               <h2 className="font-display text-3xl font-bold text-[#2B1D14] sm:text-4xl">
-                Featured Categories
+                {t.catTitle}
               </h2>
             </div>
             <Link href="/marketplace" className="inline-flex items-center gap-1.5 text-sm font-bold text-[#1F3A5F] hover:underline">
-              Browse all crafts <ArrowRight className="h-4 w-4" />
+              {t.browseAllCrafts} <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
 
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-            {FEATURED_CATEGORIES.map((cat) => (
-              <Link
-                key={cat.name}
-                href={cat.href}
-                className="group overflow-hidden rounded-3xl border border-[#E5DACA] bg-white shadow-sm transition hover:-translate-y-0.5 hover:border-[#B85A3A] hover:shadow-md"
-              >
-                <div className="aspect-[4/3] overflow-hidden bg-[#F1E9DD]">
-                  <img
-                    src={cat.img}
-                    alt={cat.name}
-                    loading="lazy"
-                    className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-                  />
-                </div>
-                <div className="flex items-center justify-between gap-2 p-4">
-                  <span className="text-sm font-bold text-[#2B1D14] sm:text-base">{cat.name}</span>
-                  <ArrowRight className="h-4 w-4 shrink-0 text-[#B85A3A]" aria-hidden="true" />
-                </div>
-              </Link>
-            ))}
+            {FEATURED_CATEGORIES.map((cat) => {
+              const catLabel = portal.categories[cat.id] || cat.id;
+              return (
+                <Link
+                  key={cat.id}
+                  href={cat.href}
+                  className="group overflow-hidden rounded-3xl border border-[#E5DACA] bg-white shadow-sm transition hover:-translate-y-0.5 hover:border-[#B85A3A] hover:shadow-md"
+                >
+                  <div className="aspect-[4/3] overflow-hidden bg-[#F1E9DD]">
+                    <img
+                      src={cat.img}
+                      alt={catLabel}
+                      loading="lazy"
+                      className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                    />
+                  </div>
+                  <div className="flex items-center justify-between gap-2 p-4">
+                    <span className="text-sm font-bold text-[#2B1D14] sm:text-base">{catLabel}</span>
+                    <ArrowRight className="h-4 w-4 shrink-0 text-[#B85A3A]" aria-hidden="true" />
+                  </div>
+                </Link>
+              );
+            })}
           </div>
         </div>
       </section>
@@ -228,17 +226,17 @@ export default function HomePage() {
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="space-y-1.5">
               <span className="text-xs font-bold uppercase tracking-widest text-[#2C5E3B]">
-                Live Marketplace Listings
+                {t.prodEyebrow}
               </span>
               <h2 className="font-display text-3xl font-bold text-[#2B1D14] sm:text-4xl">
-                Featured Handmade Products
+                {t.prodTitle}
               </h2>
               <p className="text-sm text-[#685547]">
-                Real products straight from verified village artisans — transparent pricing, zero middlemen.
+                {t.prodSubtitle}
               </p>
             </div>
             <Link href="/marketplace" className="inline-flex items-center gap-1.5 text-sm font-bold text-[#B85A3A] hover:underline">
-              Explore all ({products.length}) <ArrowRight className="h-4 w-4" />
+              {t.exploreAll} ({products.length}) <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
 
@@ -282,7 +280,7 @@ export default function HomePage() {
                         <Heart className={`h-4 w-4 ${wished ? "fill-current" : ""}`} />
                       </button>
                       <span className="absolute left-3 top-3 rounded-full bg-[#1B3B28]/90 px-2.5 py-1 text-[11px] font-bold text-white">
-                        {product.status === "published" ? "Available" : product.status}
+                        {product.status === "published" ? t.available : product.status}
                       </span>
                     </div>
 
@@ -291,7 +289,7 @@ export default function HomePage() {
                         {title}
                       </Link>
                       <p className="truncate text-xs font-medium text-[#685547]">
-                        by {product.artisan?.name || "Belagavi Artisan"} · {product.artisan?.place || "Belagavi"}
+                        {t.byLabel} {product.artisan?.name || "Belagavi Artisan"} · {product.artisan?.place || "Belagavi"}
                       </p>
                       <p className="text-lg font-extrabold text-[#1F3A5F]">
                         ₹{price.toLocaleString("en-IN")}
@@ -302,7 +300,7 @@ export default function HomePage() {
                           href={`/product/${product.id}`}
                           className="inline-flex min-h-10 items-center justify-center rounded-full border border-[#D8CBB8] bg-white px-2 text-xs font-bold text-[#2B1D14] hover:border-[#B85A3A]"
                         >
-                          View Product
+                          {t.viewProduct}
                         </Link>
                         <button
                           type="button"
@@ -310,7 +308,7 @@ export default function HomePage() {
                           className="inline-flex min-h-10 items-center justify-center gap-1 rounded-full bg-[#B85A3A] px-2 text-xs font-bold text-white hover:bg-[#974327]"
                         >
                           <ShoppingCart className="h-3.5 w-3.5" aria-hidden="true" />
-                          Add to Cart
+                          {t.addToCart}
                         </button>
                       </div>
                     </div>
@@ -328,14 +326,14 @@ export default function HomePage() {
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="space-y-1.5">
               <span className="text-xs font-bold uppercase tracking-widest text-[#B85A3A]">
-                Makers Behind the Craft
+                {t.artisanEyebrow}
               </span>
               <h2 className="font-display text-3xl font-bold text-[#2B1D14] sm:text-4xl">
-                Meet Our Artisans
+                {t.artisanTitle}
               </h2>
             </div>
             <Link href="/artisans" className="text-sm font-bold text-[#1F3A5F] hover:underline">
-              Explore all artisans →
+              {t.exploreAllArtisans} →
             </Link>
           </div>
 
@@ -364,9 +362,9 @@ export default function HomePage() {
                 <p className="line-clamp-2 text-sm text-[#685547]">{art.skills}</p>
                 <div className="mt-auto flex items-center justify-between border-t border-[#F1E9DD] pt-3 text-xs font-bold text-[#2C5E3B]">
                   <span className="inline-flex items-center gap-1">
-                    <Award className="h-4 w-4" /> {art.experience} yrs experience
+                    <Award className="h-4 w-4" /> {art.experience} {t.yrsExp}
                   </span>
-                  <span className="text-[#1F3A5F]">View Studio →</span>
+                  <span className="text-[#1F3A5F]">{t.viewStudio} →</span>
                 </div>
               </Link>
             ))}
@@ -379,16 +377,16 @@ export default function HomePage() {
         <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-10 px-4 sm:px-6 lg:grid-cols-12">
           <div className="space-y-4 lg:col-span-7">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-[#F6DFA2]">
-              <Package className="h-3.5 w-3.5" /> Bulk & B2B Sourcing
+              <Package className="h-3.5 w-3.5" /> {t.bulkBadge}
             </span>
             <h2 className="font-display text-3xl font-bold sm:text-4xl">
-              Direct Bulk Orders from Village Studios
+              {t.bulkTitle}
             </h2>
             <p className="text-base leading-relaxed text-[#DCE7DF]">
-              Partner directly with rural craft clusters for authentic handmade inventory at honest quoted pricing with realistic production timelines.
+              {t.bulkDesc}
             </p>
             <div className="flex flex-wrap gap-2 pt-2">
-              {BULK_SEGMENTS.map((seg) => (
+              {t.bulkSegments.map((seg) => (
                 <span
                   key={seg}
                   className="rounded-full border border-white/20 bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-[#F6DFA2]"
@@ -401,13 +399,13 @@ export default function HomePage() {
 
           <div className="rounded-3xl border border-white/15 bg-white/10 p-6 backdrop-blur lg:col-span-5">
             <p className="text-sm font-medium text-[#E9F2EC]">
-              Minimum 10 pieces per request. Receive official artisan quotations with unit pricing, delivery charges, and valid-until dates.
+              {t.bulkBoxText}
             </p>
             <Link
               href="/bulk-orders"
               className="mt-5 inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-[#C96A49] px-7 text-base font-bold text-white shadow-lg transition hover:bg-[#B25838]"
             >
-              Request Bulk Quote <ArrowRight className="h-5 w-5" />
+              {t.bulkCta} <ArrowRight className="h-5 w-5" />
             </Link>
           </div>
         </div>
@@ -418,13 +416,13 @@ export default function HomePage() {
         <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-8 px-4 sm:px-6 lg:grid-cols-12">
           <div className="space-y-4 lg:col-span-8">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-[#B85A3A]/15 px-3.5 py-1 text-xs font-bold text-[#974327]">
-              <Sparkles className="h-3.5 w-3.5" /> Kalaa AI · Voice & Text
+              <Sparkles className="h-3.5 w-3.5" /> {t.aiBadge}
             </span>
             <h2 className="font-display text-3xl font-bold text-[#2B1D14] sm:text-4xl">
-              Your Marketplace Assistant, In Your Language
+              {t.aiTitle}
             </h2>
             <p className="max-w-2xl text-base leading-relaxed text-[#685547]">
-              Customers and artisans can ask questions in Kannada, English, Hindi, or Marathi — find real handmade products, check order status, or get step-by-step guidance to list crafts using voice.
+              {t.aiDesc}
             </p>
           </div>
           <div className="flex flex-wrap gap-3 lg:col-span-4 lg:justify-end">
@@ -434,7 +432,7 @@ export default function HomePage() {
               className="inline-flex min-h-14 items-center gap-2 rounded-full bg-[#2B1D14] px-8 text-base font-bold text-[#F6DFA2] shadow-lg transition hover:bg-[#3E2A1E]"
             >
               <Mic className="h-5 w-5" />
-              Open Kalaa AI
+              {t.aiCta}
             </button>
           </div>
         </div>
@@ -444,26 +442,10 @@ export default function HomePage() {
       <section className="bg-[#FAF6F0] py-16">
         <div className="mx-auto max-w-7xl space-y-8 px-4 sm:px-6">
           <h2 className="text-center font-display text-3xl font-bold text-[#2B1D14] sm:text-4xl">
-            How Kalaasetu Works
+            {t.howTitle}
           </h2>
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
-            {[
-              {
-                num: "01",
-                title: "Artisans showcase their handmade products",
-                desc: "Easy Mode voice guidance turns a simple photo and spoken description into a clean bilingual listing.",
-              },
-              {
-                num: "02",
-                title: "Customers discover and order products",
-                desc: "Browse genuine regional handicrafts, add to cart, place COD orders, or request wholesale bulk quotes.",
-              },
-              {
-                num: "03",
-                title: "Artisans connect directly with buyers",
-                desc: "Transparent pricing, honest order tracking, and direct linkage ensure fair value reaches every village studio.",
-              },
-            ].map((step) => (
+            {t.howSteps.map((step) => (
               <div
                 key={step.num}
                 className="rounded-3xl border border-[#E5DACA] bg-white p-7 shadow-sm space-y-3"
@@ -481,21 +463,9 @@ export default function HomePage() {
       <section className="border-t border-[#E5DACA] bg-white py-14">
         <div className="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-4 sm:grid-cols-3 sm:px-6">
           {[
-            {
-              icon: ShieldCheck,
-              title: "Verified Artisan Workflows",
-              desc: "Artisan profiles go through administrator verification before displaying verified status.",
-            },
-            {
-              icon: Users,
-              title: "Zero Fabricated Reviews",
-              desc: "Only real customer reviews and actual database orders appear across Kalaasetu.",
-            },
-            {
-              icon: CheckCircle2,
-              title: "Honest Payment & Tracking",
-              desc: "COD stays PENDING until physically collected, and tracking reflects real fulfilment logs.",
-            },
+            { icon: ShieldCheck, ...t.trustItems[0] },
+            { icon: Users, ...t.trustItems[1] },
+            { icon: CheckCircle2, ...t.trustItems[2] },
           ].map((item) => {
             const Icon = item.icon;
             return (

@@ -15,12 +15,14 @@ import {
 } from "lucide-react";
 import { ArtisanPortalLayout } from "@/components/ArtisanPortalNav";
 import { useApp } from "@/context/AppContext";
+import { getPortalText } from "@/lib/i18n/portal-strings";
 import { openKalaaAI } from "@/lib/utils/ai-events";
 import type { BulkOrderRequestExt, ExtendedOrder, InventoryRecord } from "@/lib/types-v2";
 import type { Product } from "@/lib/types";
 
 export default function ArtisanDashboardPage() {
-  const { sessionUser } = useApp();
+  const { sessionUser, lang } = useApp();
+  const t = getPortalText(lang).artisanDash;
   const [products, setProducts] = useState<Product[]>([]);
   const [orders, setOrders] = useState<ExtendedOrder[]>([]);
   const [bulk, setBulk] = useState<BulkOrderRequestExt[]>([]);
@@ -56,27 +58,27 @@ export default function ArtisanDashboardPage() {
 
   // Real order breakdown bar data (zero fabricated numbers)
   const stageGroups = [
-    { label: "Placed", count: orders.filter((o) => o.status === "placed").length, color: "bg-[#C96A49]" },
-    { label: "Preparing", count: orders.filter((o) => ["confirmed", "preparing", "ready_for_dispatch"].includes(o.status)).length, color: "bg-[#D99B26]" },
-    { label: "Shipped", count: orders.filter((o) => ["shipped", "out_for_delivery"].includes(o.status)).length, color: "bg-[#1F3A5F]" },
-    { label: "Delivered", count: orders.filter((o) => o.status === "delivered").length, color: "bg-[#1B3B28]" },
+    { label: t.stages.placed, count: orders.filter((o) => o.status === "placed").length, color: "bg-[#C96A49]" },
+    { label: t.stages.preparing, count: orders.filter((o) => ["confirmed", "preparing", "ready_for_dispatch"].includes(o.status)).length, color: "bg-[#D99B26]" },
+    { label: t.stages.shipped, count: orders.filter((o) => ["shipped", "out_for_delivery"].includes(o.status)).length, color: "bg-[#1F3A5F]" },
+    { label: t.stages.delivered, count: orders.filter((o) => o.status === "delivered").length, color: "bg-[#1B3B28]" },
   ];
   const maxStage = Math.max(1, ...stageGroups.map((g) => g.count));
 
   return (
     <ArtisanPortalLayout
-      title={`Studio Overview · ${sessionUser?.full_name || "Artisan"}`}
-      subtitle="Business dashboard for products, incoming orders, bulk quotations, and real sales."
+      title={`${t.titlePrefix} ${sessionUser?.full_name || t.artisanFallback}`}
+      subtitle={t.subtitle}
       actions={
         <>
           <span className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[#E8F2EC] px-4 text-xs font-bold text-[#1B3B28] border border-[#C5DBC9]">
-            <ShieldCheck className="h-4 w-4" /> Verification: Pilot Ready
+            <ShieldCheck className="h-4 w-4" /> {t.verificationBadge}
           </span>
           <Link
             href="/artisan/products/add"
             className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#C96A49] px-5 text-sm font-bold text-white shadow hover:bg-[#B25838]"
           >
-            <Mic className="h-4 w-4" /> Quick Add Product
+            <Mic className="h-4 w-4" /> {t.quickAdd}
           </Link>
         </>
       }
@@ -84,11 +86,11 @@ export default function ArtisanDashboardPage() {
       {/* 5 Business KPI Cards */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {[
-          { label: "Total Products", val: products.length, icon: Store, accent: "border-t-[#1B3B28]" },
-          { label: "Active Products", val: activeProducts, icon: Boxes, accent: "border-t-[#2C5E3B]" },
-          { label: "New Orders", val: newOrders, icon: PackageCheck, accent: "border-t-[#C96A49]" },
-          { label: "Pending Bulk", val: pendingBulk, icon: Package, accent: "border-t-[#1F3A5F]" },
-          { label: "Total Sales", val: `₹${totalSales.toLocaleString("en-IN")}`, icon: IndianRupee, accent: "border-t-[#C98A1A]" },
+          { label: t.totalProducts, val: products.length, icon: Store, accent: "border-t-[#1B3B28]" },
+          { label: t.activeProducts, val: activeProducts, icon: Boxes, accent: "border-t-[#2C5E3B]" },
+          { label: t.newOrders, val: newOrders, icon: PackageCheck, accent: "border-t-[#C96A49]" },
+          { label: t.pendingBulk, val: pendingBulk, icon: Package, accent: "border-t-[#1F3A5F]" },
+          { label: t.totalSales, val: `₹${totalSales.toLocaleString("en-IN")}`, icon: IndianRupee, accent: "border-t-[#C98A1A]" },
         ].map((k) => {
           const Icon = k.icon;
           return (
@@ -110,13 +112,13 @@ export default function ArtisanDashboardPage() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <section className="rounded-3xl border border-[#DDD8CC] bg-white p-5 shadow-sm lg:col-span-7 space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="font-display text-lg font-bold text-[#1B3B28]">Order Fulfilment Breakdown</h2>
-            <span className="text-xs font-semibold text-[#5B655D]">Live DB count: {orders.length}</span>
+            <h2 className="font-display text-lg font-bold text-[#1B3B28]">{t.fulfilmentTitle}</h2>
+            <span className="text-xs font-semibold text-[#5B655D]">{t.liveDbCount} {orders.length}</span>
           </div>
 
           {orders.length === 0 ? (
             <div className="rounded-2xl bg-[#F6F4EE] p-6 text-center text-sm text-[#5B655D]">
-              No orders yet — once buyers place orders, real fulfilment bars appear here.
+              {t.noOrdersYet}
             </div>
           ) : (
             <div className="space-y-3">

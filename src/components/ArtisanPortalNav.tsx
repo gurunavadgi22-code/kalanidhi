@@ -20,6 +20,7 @@ import {
   User,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
+import { getPortalText } from "@/lib/i18n/portal-strings";
 import { openKalaaAI } from "@/lib/utils/ai-events";
 import { cn } from "@/lib/utils/cn";
 
@@ -36,7 +37,8 @@ export function ArtisanPortalLayout({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { logoutUser } = useApp();
+  const { logoutUser, lang } = useApp();
+  const t = getPortalText(lang).artisanNav;
 
   const handleLogout = async () => {
     await fetch("/api/v2/auth/logout", { method: "POST" }).catch(() => {});
@@ -46,19 +48,19 @@ export function ArtisanPortalLayout({
   };
 
   const links = [
-    { href: "/artisan/dashboard", label: "Overview", icon: LayoutDashboard },
-    { href: "/artisan/products", label: "My Products", icon: Store },
-    { href: "/artisan/products/add", label: "Add New Product", icon: Mic },
-    { href: "/artisan/inventory", label: "Inventory", icon: Boxes },
-    { href: "/artisan/orders", label: "Incoming Orders", icon: PackageCheck },
-    { href: "/artisan/bulk-orders", label: "Bulk Order Requests", icon: Package },
-    { href: "/artisan/quotations", label: "Submit Quotations", icon: FileText },
-    { href: "/enquiries", label: "Customer Messages", icon: MessageSquare },
-    { href: "/artisan/earnings", label: "Sales Analytics", icon: BarChart3 },
-    { href: "/artisan/earnings", label: "Earnings", icon: IndianRupee },
-    { href: "/artisan/profile", label: "Artisan Profile", icon: User },
-    { href: "/artisan/profile", label: "Verification Status", icon: ShieldCheck },
-    { href: "/artisan/settings", label: "Settings", icon: Settings },
+    { href: "/artisan/dashboard", key: "overview", label: t.overview, icon: LayoutDashboard },
+    { href: "/artisan/products", key: "products", label: t.myProducts, icon: Store },
+    { href: "/artisan/products/add", key: "add", label: t.addNewProduct, icon: Mic },
+    { href: "/artisan/inventory", key: "inventory", label: t.inventory, icon: Boxes },
+    { href: "/artisan/orders", key: "orders", label: t.incomingOrders, icon: PackageCheck },
+    { href: "/artisan/bulk-orders", key: "bulk", label: t.bulkOrderRequests, icon: Package },
+    { href: "/artisan/quotations", key: "quotations", label: t.submitQuotations, icon: FileText },
+    { href: "/enquiries", key: "messages", label: t.customerMessages, icon: MessageSquare },
+    { href: "/artisan/earnings", key: "analytics", label: t.salesAnalytics, icon: BarChart3 },
+    { href: "/artisan/earnings", key: "earnings", label: t.earnings, icon: IndianRupee },
+    { href: "/artisan/profile", key: "profile", label: t.artisanProfile, icon: User },
+    { href: "/artisan/profile", key: "verification", label: t.verificationStatus, icon: ShieldCheck },
+    { href: "/artisan/settings", key: "settings", label: t.settings, icon: Settings },
   ];
 
   return (
@@ -69,10 +71,10 @@ export function ArtisanPortalLayout({
           <div className="rounded-3xl bg-[#1B3B28] p-4 text-[#EDF4EF] shadow-lg lg:sticky lg:top-24">
             <div className="mb-4 border-b border-white/15 pb-3">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#C96A49] px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-white">
-                Artisan Business Studio
+                {t.badge}
               </span>
               <p className="mt-2 text-xs text-[#C7D9CC]">
-                Manage craft stock, orders & earnings
+                {t.subtitle}
               </p>
             </div>
 
@@ -81,10 +83,10 @@ export function ArtisanPortalLayout({
                 const Icon = item.icon;
                 const active =
                   pathname === item.href &&
-                  !["Earnings", "Verification Status"].includes(item.label);
+                  !["earnings", "verification"].includes(item.key);
                 return (
                   <Link
-                    key={item.label}
+                    key={item.key}
                     href={item.href}
                     className={cn(
                       "flex min-h-10 shrink-0 items-center gap-2.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition",
@@ -105,7 +107,7 @@ export function ArtisanPortalLayout({
                 className="mt-1 flex min-h-10 shrink-0 items-center gap-2.5 rounded-xl bg-white/10 px-3.5 py-2 text-left text-sm font-bold text-[#F6DFA2] transition hover:bg-white/20"
               >
                 <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span className="whitespace-nowrap">AI Business Assistant</span>
+                <span className="whitespace-nowrap">{t.aiAssistant}</span>
               </button>
 
               <button
@@ -114,7 +116,7 @@ export function ArtisanPortalLayout({
                 className="mt-1 flex min-h-10 shrink-0 items-center gap-2.5 rounded-xl px-3.5 py-2 text-left text-sm font-semibold text-[#F6B49E] transition hover:bg-white/10"
               >
                 <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span className="whitespace-nowrap">Logout</span>
+                <span className="whitespace-nowrap">{t.logout}</span>
               </button>
             </nav>
           </div>

@@ -19,6 +19,7 @@ import {
   User,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
+import { getPortalText } from "@/lib/i18n/portal-strings";
 import { openKalaaAI } from "@/lib/utils/ai-events";
 import { cn } from "@/lib/utils/cn";
 
@@ -33,7 +34,8 @@ export function CustomerPortalLayout({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { logoutUser, cartCount } = useApp();
+  const { logoutUser, cartCount, lang } = useApp();
+  const t = getPortalText(lang).customerNav;
 
   const handleLogout = async () => {
     await fetch("/api/v2/auth/logout", { method: "POST" }).catch(() => {});
@@ -43,18 +45,18 @@ export function CustomerPortalLayout({
   };
 
   const links = [
-    { href: "/customer/dashboard", label: "Dashboard", icon: LayoutDashboard },
-    { href: "/marketplace", label: "Explore Marketplace", icon: Store },
-    { href: "/customer/cart", label: "My Cart", icon: ShoppingCart, badge: cartCount },
-    { href: "/customer/orders", label: "My Orders", icon: PackageCheck },
-    { href: "/customer/orders", label: "Track Orders", icon: Truck },
-    { href: "/customer/bulk-orders", label: "Bulk Orders", icon: Package },
-    { href: "/customer/bulk-orders", label: "My Quotations", icon: FileText },
-    { href: "/customer/wishlist", label: "Wishlist", icon: Heart },
-    { href: "/enquiries", label: "Messages", icon: MessageSquare },
-    { href: "/customer/payments", label: "Notifications & Payments", icon: Bell },
-    { href: "/customer/profile", label: "My Profile", icon: User },
-    { href: "/customer/profile", label: "Settings", icon: Settings },
+    { href: "/customer/dashboard", key: "dashboard", label: t.dashboard, icon: LayoutDashboard },
+    { href: "/marketplace", key: "explore", label: t.exploreMarketplace, icon: Store },
+    { href: "/customer/cart", key: "cart", label: t.myCart, icon: ShoppingCart, badge: cartCount },
+    { href: "/customer/orders", key: "orders", label: t.myOrders, icon: PackageCheck },
+    { href: "/customer/orders", key: "track", label: t.trackOrders, icon: Truck },
+    { href: "/customer/bulk-orders", key: "bulk", label: t.bulkOrders, icon: Package },
+    { href: "/customer/bulk-orders", key: "quotes", label: t.myQuotations, icon: FileText },
+    { href: "/customer/wishlist", key: "wishlist", label: t.wishlist, icon: Heart },
+    { href: "/enquiries", key: "messages", label: t.messages, icon: MessageSquare },
+    { href: "/customer/payments", key: "payments", label: t.notificationsPayments, icon: Bell },
+    { href: "/customer/profile", key: "profile", label: t.myProfile, icon: User },
+    { href: "/customer/profile", key: "settings", label: t.settings, icon: Settings },
   ];
 
   return (
@@ -65,10 +67,10 @@ export function CustomerPortalLayout({
           <div className="rounded-3xl border border-[#E6DAC8] bg-white p-4 shadow-sm lg:sticky lg:top-24">
             <div className="mb-4 border-b border-[#F1E9DD] pb-3">
               <span className="inline-flex items-center rounded-full bg-[#B85A3A]/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#B85A3A]">
-                Customer Shopping
+                {t.badge}
               </span>
               <p className="mt-1.5 text-xs text-[#685547]">
-                Warm handmade discovery & orders
+                {t.subtitle}
               </p>
             </div>
 
@@ -77,10 +79,10 @@ export function CustomerPortalLayout({
                 const Icon = item.icon;
                 const active =
                   pathname === item.href &&
-                  !["Track Orders", "My Quotations", "Settings"].includes(item.label);
+                  !["track", "quotes", "settings"].includes(item.key);
                 return (
                   <Link
-                    key={item.label}
+                    key={item.key}
                     href={item.href}
                     className={cn(
                       "flex min-h-10 shrink-0 items-center justify-between gap-2 rounded-2xl px-3.5 py-2 text-sm font-semibold transition",
@@ -113,7 +115,7 @@ export function CustomerPortalLayout({
                 className="flex min-h-10 shrink-0 items-center gap-2.5 rounded-2xl bg-[#EEF5EF] px-3.5 py-2 text-left text-sm font-bold text-[#2C5E3B] transition hover:bg-[#2C5E3B] hover:text-white"
               >
                 <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span className="whitespace-nowrap">AI Shopping Assistant</span>
+                <span className="whitespace-nowrap">{t.aiAssistant}</span>
               </button>
 
               <button
@@ -122,7 +124,7 @@ export function CustomerPortalLayout({
                 className="mt-1 flex min-h-10 shrink-0 items-center gap-2.5 rounded-2xl px-3.5 py-2 text-left text-sm font-semibold text-[#974327] transition hover:bg-[#FDEEE7]"
               >
                 <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span className="whitespace-nowrap">Logout</span>
+                <span className="whitespace-nowrap">{t.logout}</span>
               </button>
             </nav>
           </div>

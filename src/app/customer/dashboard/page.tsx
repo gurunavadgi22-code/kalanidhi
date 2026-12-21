@@ -16,13 +16,16 @@ import {
 } from "lucide-react";
 import { CustomerPortalLayout } from "@/components/CustomerPortalNav";
 import { useApp } from "@/context/AppContext";
+import { getCategoryLabel, getPortalText } from "@/lib/i18n/portal-strings";
 import { openKalaaAI } from "@/lib/utils/ai-events";
 import type { ExtendedOrder, BulkOrderRequestExt } from "@/lib/types-v2";
 import type { Category, ProductWithArtisan } from "@/lib/types";
 
 export default function CustomerDashboardPage() {
   const router = useRouter();
-  const { sessionUser, cartCount, refreshCartCount } = useApp();
+  const { sessionUser, cartCount, refreshCartCount, lang } = useApp();
+  const portal = getPortalText(lang);
+  const t = portal.customerDash;
 
   const [orders, setOrders] = useState<ExtendedOrder[]>([]);
   const [bulk, setBulk] = useState<BulkOrderRequestExt[]>([]);
@@ -63,7 +66,7 @@ export default function CustomerDashboardPage() {
     });
     if (res.ok) {
       await refreshCartCount();
-      setToast("Added to your cart!");
+      setToast(t.addedCartToast);
       window.setTimeout(() => setToast(""), 2400);
     }
   };
@@ -74,19 +77,19 @@ export default function CustomerDashboardPage() {
 
   if (unauth) {
     return (
-      <CustomerPortalLayout title="Customer Shopping Dashboard" subtitle="Sign in to unlock personalized orders, cart, wishlist, and quotations.">
+      <CustomerPortalLayout title={t.unauthTitle} subtitle={t.unauthDesc}>
         <div className="rounded-3xl border border-[#E6DAC8] bg-white p-10 text-center space-y-4 shadow-sm">
           <Store className="mx-auto h-12 w-12 text-[#B85A3A]" />
-          <h2 className="font-display text-2xl font-bold text-[#2B1D14]">Your Handmade Shopping Hub</h2>
+          <h2 className="font-display text-2xl font-bold text-[#2B1D14]">{t.unauthHeading}</h2>
           <p className="mx-auto max-w-md text-sm text-[#685547]">
-            Log in or create a free customer account to track real orders, save favorites, and request wholesale quotes.
+            {t.unauthDesc}
           </p>
           <div className="flex flex-wrap justify-center gap-3">
             <Link href="/login" className="inline-flex min-h-12 items-center rounded-full bg-[#B85A3A] px-7 text-sm font-bold text-white shadow">
-              Customer Login
+              {portal.header.customerLogin}
             </Link>
             <Link href="/signup" className="inline-flex min-h-12 items-center rounded-full border-2 border-[#2C5E3B] px-7 text-sm font-bold text-[#2C5E3B]">
-              Create Account
+              {t.createAccount}
             </Link>
           </div>
         </div>
@@ -96,8 +99,8 @@ export default function CustomerDashboardPage() {
 
   return (
     <CustomerPortalLayout
-      title={`Welcome back, ${sessionUser?.full_name || "Shopper"}`}
-      subtitle="Discover authentic Indian village crafts picked from our live marketplace."
+      title={`${t.titlePrefix} ${sessionUser?.full_name || t.shopperFallback}`}
+      subtitle={t.subtitle}
     >
       {toast && (
         <div role="status" className="rounded-2xl bg-[#2C5E3B] px-4 py-2.5 text-sm font-semibold text-white">
@@ -119,7 +122,7 @@ export default function CustomerDashboardPage() {
             type="search"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Search sarees, pottery, bamboo lamps, Kasuti embroidery..."
+            placeholder={t.searchPlaceholder}
             className="min-h-14 w-full rounded-full border border-[#DFD2BE] bg-white pl-12 pr-4 text-base text-[#2B1D14] shadow-sm focus:border-[#B85A3A]"
           />
         </div>
@@ -127,17 +130,17 @@ export default function CustomerDashboardPage() {
           type="submit"
           className="min-h-14 rounded-full bg-[#B85A3A] px-8 text-base font-bold text-white shadow transition hover:bg-[#974327]"
         >
-          Search
+          {t.searchBtn}
         </button>
       </form>
 
       {/* Quick Shopping Stats */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
-          { label: "Active Orders", value: orders.length, icon: PackageCheck, href: "/customer/orders", tint: "text-[#2C5E3B]" },
-          { label: "My Cart", value: cartCount, icon: ShoppingCart, href: "/customer/cart", tint: "text-[#B85A3A]" },
-          { label: "Wishlist", value: wishCount, icon: Heart, href: "/customer/wishlist", tint: "text-[#B85A3A]" },
-          { label: "Bulk Quotes", value: bulk.length, icon: Package, href: "/customer/bulk-orders", tint: "text-[#1F3A5F]" },
+          { label: t.activeOrders, value: orders.length, icon: PackageCheck, href: "/customer/orders", tint: "text-[#2C5E3B]" },
+          { label: t.cartItems, value: cartCount, icon: ShoppingCart, href: "/customer/cart", tint: "text-[#B85A3A]" },
+          { label: t.savedWishlist, value: wishCount, icon: Heart, href: "/customer/wishlist", tint: "text-[#B85A3A]" },
+          { label: t.bulkQuotes, value: bulk.length, icon: Package, href: "/customer/bulk-orders", tint: "text-[#1F3A5F]" },
         ].map((s) => {
           const Icon = s.icon;
           return (
@@ -184,7 +187,7 @@ export default function CustomerDashboardPage() {
 
       {/* Popular Artisan Categories */}
       <section className="space-y-3">
-        <h2 className="font-display text-xl font-bold text-[#2B1D14]">Popular Artisan Categories</h2>
+        <h2 className="font-display text-xl font-bold text-[#2B1D14]">{t.popularCategories}</h2>
         <div className="flex flex-wrap gap-2">
           {categories.map((cat) => (
             <Link
@@ -192,7 +195,7 @@ export default function CustomerDashboardPage() {
               href={`/marketplace?category=${encodeURIComponent(cat.id)}`}
               className="inline-flex min-h-11 items-center rounded-full border border-[#DFD2BE] bg-white px-5 text-sm font-bold text-[#2B1D14] transition hover:border-[#B85A3A] hover:text-[#B85A3A]"
             >
-              {cat.name_en}
+              {getCategoryLabel(cat, lang)}
             </Link>
           ))}
         </div>
@@ -201,27 +204,28 @@ export default function CustomerDashboardPage() {
       {/* Recommended Handmade Products */}
       <section className="space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="font-display text-xl font-bold text-[#2B1D14]">Recommended For You</h2>
+          <h2 className="font-display text-xl font-bold text-[#2B1D14]">{t.recommendedTitle}</h2>
           <Link href="/marketplace" className="text-sm font-bold text-[#B85A3A] hover:underline">
-            Explore all →
+            {portal.home.exploreAll} →
           </Link>
         </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {recommended.map((p) => {
             const price = Number(p.artisan_final_price ?? p.price_min);
+            const pTitle = lang === "kn-IN" ? p.title_kn : p.title_en;
             return (
               <div key={p.id} className="flex flex-col overflow-hidden rounded-3xl border border-[#E6DAC8] bg-white shadow-sm">
                 <Link href={`/product/${p.id}`} className="aspect-[4/3] overflow-hidden bg-[#F1E9DD]">
                   <img
-                    src={p.images?.[0] || "/images/crafts/indigo-saree.svg"}
-                    alt={p.title_en}
+                    src={p.images?.[0] || "/images/products/indigo-saree.jpg"}
+                    alt={pTitle}
                     loading="lazy"
                     className="h-full w-full object-cover"
                   />
                 </Link>
                 <div className="flex flex-1 flex-col gap-1.5 p-3.5">
                   <Link href={`/product/${p.id}`} className="line-clamp-1 text-sm font-bold text-[#2B1D14]">
-                    {p.title_en}
+                    {pTitle}
                   </Link>
                   <p className="text-sm font-extrabold text-[#1F3A5F]">₹{price.toLocaleString("en-IN")}</p>
                   <button
@@ -229,7 +233,7 @@ export default function CustomerDashboardPage() {
                     onClick={() => void addToCart(p.id)}
                     className="mt-auto inline-flex min-h-10 items-center justify-center gap-1 rounded-full bg-[#B85A3A] text-xs font-bold text-white hover:bg-[#974327]"
                   >
-                    <ShoppingCart className="h-3.5 w-3.5" /> Add to Cart
+                    <ShoppingCart className="h-3.5 w-3.5" /> {portal.home.addToCart}
                   </button>
                 </div>
               </div>
@@ -241,28 +245,31 @@ export default function CustomerDashboardPage() {
       {/* Recently Viewed / Explore More */}
       {recentlyViewed.length > 0 && (
         <section className="space-y-3">
-          <h2 className="font-display text-xl font-bold text-[#2B1D14]">Recently Featured Crafts</h2>
+          <h2 className="font-display text-xl font-bold text-[#2B1D14]">{t.recentTitle}</h2>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {recentlyViewed.map((p) => (
-              <Link
-                key={p.id}
-                href={`/product/${p.id}`}
-                className="flex items-center gap-3 rounded-2xl border border-[#E6DAC8] bg-white p-2.5 hover:border-[#B85A3A]"
-              >
-                <img
-                  src={p.images?.[0] || "/images/crafts/indigo-saree.svg"}
-                  alt={p.title_en}
-                  loading="lazy"
-                  className="h-12 w-12 shrink-0 rounded-xl object-cover"
-                />
-                <div className="min-w-0">
-                  <p className="truncate text-xs font-bold text-[#2B1D14]">{p.title_en}</p>
-                  <p className="text-xs font-semibold text-[#1F3A5F]">
-                    ₹{Number(p.artisan_final_price ?? p.price_min).toLocaleString("en-IN")}
-                  </p>
-                </div>
-              </Link>
-            ))}
+            {recentlyViewed.map((p) => {
+              const pTitle = lang === "kn-IN" ? p.title_kn : p.title_en;
+              return (
+                <Link
+                  key={p.id}
+                  href={`/product/${p.id}`}
+                  className="flex items-center gap-3 rounded-2xl border border-[#E6DAC8] bg-white p-2.5 hover:border-[#B85A3A]"
+                >
+                  <img
+                    src={p.images?.[0] || "/images/products/indigo-saree.jpg"}
+                    alt={pTitle}
+                    loading="lazy"
+                    className="h-12 w-12 shrink-0 rounded-xl object-cover"
+                  />
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-bold text-[#2B1D14]">{pTitle}</p>
+                    <p className="text-xs font-semibold text-[#1F3A5F]">
+                      ₹{Number(p.artisan_final_price ?? p.price_min).toLocaleString("en-IN")}
+                    </p>
+                  </div>
+                </Link>
+              );
+            })}
           </div>
         </section>
       )}

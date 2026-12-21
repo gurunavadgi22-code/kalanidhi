@@ -6,6 +6,7 @@ import { Search } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { CraftCard } from "@/components/CraftCard";
 import { AudioRecorderButton } from "@/components/AudioRecorderButton";
+import { getCategoryLabel } from "@/lib/i18n/portal-strings";
 import type { Category, ProductWithArtisan } from "@/lib/types";
 
 function MarketplaceContent() {
@@ -101,7 +102,7 @@ function MarketplaceContent() {
                 : "border border-[#E5DACA] bg-white text-[#2B1D14] hover:border-[#B85A3A]"
             }`}
           >
-            {lang === "kn-IN" ? cat.name_kn : cat.name_en}
+            {getCategoryLabel(cat, lang)}
           </button>
         ))}
       </div>

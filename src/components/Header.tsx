@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { LANGUAGE_OPTIONS, isSupportedLanguage } from "@/lib/i18n/translations";
+import { getPortalText } from "@/lib/i18n/portal-strings";
 import { openKalaaAI } from "@/lib/utils/ai-events";
 import type { LanguageCode } from "@/lib/types";
 
@@ -75,13 +76,15 @@ export function Header() {
     router.refresh();
   };
 
+  const t = getPortalText(lang).header;
+
   const navItems = [
-    { href: "/", label: "Home" },
-    { href: "/marketplace", label: "Marketplace" },
-    { href: "/marketplace#categories", label: "Categories" },
-    { href: "/artisans", label: "Artisans" },
-    { href: "/bulk-orders", label: "Bulk Orders" },
-    { href: "/about", label: "About Us" },
+    { href: "/", label: t.home },
+    { href: "/marketplace", label: t.marketplace },
+    { href: "/marketplace#categories", label: t.categories },
+    { href: "/artisans", label: t.artisans },
+    { href: "/bulk-orders", label: t.bulkOrders },
+    { href: "/about", label: t.about },
   ];
 
   return (
@@ -101,7 +104,7 @@ export function Header() {
               {copy.appName}
             </span>
             <span className="hidden text-[11px] font-medium text-[#685547] xl:block">
-              Where Craft Meets the World
+              {t.brandSubtitle}
             </span>
           </div>
         </Link>
@@ -137,7 +140,7 @@ export function Header() {
             className="hidden min-h-10 items-center gap-1.5 rounded-full bg-[#2B1D14] px-3.5 text-xs font-bold text-[#F6DFA2] transition hover:bg-[#3E2A1E] sm:inline-flex"
           >
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>AI Assistant</span>
+            <span>{t.aiAssistant}</span>
           </button>
 
           <button
@@ -152,7 +155,7 @@ export function Header() {
             }`}
           >
             <Accessibility className="h-4 w-4" aria-hidden="true" />
-            <span className="hidden 2xl:inline">Easy</span>
+            <span className="hidden 2xl:inline">{t.easy}</span>
           </button>
 
           <label className="flex min-h-10 shrink-0 items-center gap-1 rounded-full border border-[#D8CBB8] bg-white px-2.5 py-1 text-xs font-bold text-[#1F3A5F] shadow-sm transition hover:border-[#1F3A5F]">
@@ -174,7 +177,7 @@ export function Header() {
 
           <Link
             href="/customer/cart"
-            aria-label="Shopping cart"
+            aria-label={t.cartAria}
             className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#E5DACA] bg-white text-[#2B1D14] transition hover:border-[#B85A3A]"
           >
             <ShoppingCart className="h-4 w-4" aria-hidden="true" />
@@ -192,12 +195,12 @@ export function Header() {
                 className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-[#2C5E3B] px-3.5 text-xs font-bold text-white transition hover:opacity-95"
               >
                 <LayoutDashboard className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Dashboard</span>
+                <span>{t.dashboard}</span>
               </Link>
               <button
                 type="button"
                 onClick={() => void handleLogout()}
-                aria-label="Logout"
+                aria-label={t.logout}
                 className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#E5DACA] bg-white text-[#B85A3A] hover:bg-[#F5E7E0]"
               >
                 <LogOut className="h-4 w-4" aria-hidden="true" />
@@ -210,14 +213,14 @@ export function Header() {
                 className="inline-flex min-h-10 items-center gap-1 rounded-full border border-[#E5DACA] bg-white px-3.5 text-xs font-bold text-[#2B1D14] hover:border-[#B85A3A]"
               >
                 <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Customer Login</span>
+                <span>{t.customerLogin}</span>
               </Link>
               <Link
                 href="/artisan/register"
                 className="inline-flex min-h-10 items-center gap-1 rounded-full bg-[#B85A3A] px-3.5 text-xs font-bold text-white transition hover:bg-[#974327]"
               >
                 <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Join as Artisan</span>
+                <span>{t.joinArtisan}</span>
               </Link>
             </div>
           )}
@@ -230,12 +233,12 @@ export function Header() {
         aria-label="Mobile navigation"
       >
         {[
-          { href: "/", label: "Home", icon: Home },
-          { href: "/marketplace", label: "Shop", icon: Store },
-          { href: "/artisans", label: "Artisans", icon: UserPlus },
+          { href: "/", label: t.home, icon: Home },
+          { href: "/marketplace", label: t.shop, icon: Store },
+          { href: "/artisans", label: t.artisans, icon: UserPlus },
           sessionUser
-            ? { href: dashboardHref, label: "Dashboard", icon: LayoutDashboard }
-            : { href: "/login", label: "Login", icon: LogIn },
+            ? { href: dashboardHref, label: t.dashboard, icon: LayoutDashboard }
+            : { href: "/login", label: t.login, icon: LogIn },
         ].map((item) => {
           const Icon = item.icon;
           const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
