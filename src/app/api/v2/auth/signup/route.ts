@@ -27,19 +27,27 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
   }
 
+  const cleanPhone = typeof body.phone === "string" ? body.phone.trim() : body.phone;
+  const cleanEmail = typeof body.email === "string" ? body.email.trim() : body.email;
+  const cleanPassword = typeof body.password === "string" ? body.password.trim() : body.password;
+  const cleanConfirm =
+    typeof body.confirm_password === "string"
+      ? body.confirm_password.trim()
+      : body.confirm_password;
+
   const nameRes = validateFullName(body.full_name);
   if (!nameRes.ok) return NextResponse.json({ error: nameRes.error, field: "full_name" }, { status: 400 });
 
-  const emailRes = validateEmail(body.email, true);
+  const emailRes = validateEmail(cleanEmail, true);
   if (!emailRes.ok) return NextResponse.json({ error: emailRes.error, field: "email" }, { status: 400 });
 
-  const phoneRes = validateIndianPhone(body.phone);
+  const phoneRes = validateIndianPhone(cleanPhone);
   if (!phoneRes.ok) return NextResponse.json({ error: phoneRes.error, field: "phone" }, { status: 400 });
 
-  const passRes = validatePassword(body.password);
+  const passRes = validatePassword(cleanPassword);
   if (!passRes.ok) return NextResponse.json({ error: passRes.error, field: "password" }, { status: 400 });
 
-  if (body.confirm_password !== undefined && body.password !== body.confirm_password) {
+  if (cleanConfirm !== undefined && cleanPassword !== cleanConfirm) {
     return NextResponse.json(
       { error: "Passwords do not match.", field: "confirm_password" },
       { status: 400 }

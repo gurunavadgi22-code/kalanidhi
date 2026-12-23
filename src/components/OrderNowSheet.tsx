@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { MapPin, Minus, Plus, ShoppingBag, X } from "lucide-react";
+import { MapPin, Minus, Plus, QrCode, ShoppingBag, Truck, X } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import type { Order, ProductWithArtisan } from "@/lib/types";
 
@@ -21,6 +21,7 @@ export function OrderNowSheet({ open, onClose, product }: OrderNowSheetProps) {
   const [customerName, setCustomerName] = useState(sessionUser?.full_name || "");
   const [customerPhone, setCustomerPhone] = useState(sessionUser?.phone || userPhone || "");
   const [deliveryAddress, setDeliveryAddress] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState<"cod" | "upi_qr">("cod");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
@@ -61,8 +62,8 @@ export function OrderNowSheet({ open, onClose, product }: OrderNowSheetProps) {
           customer_name: customerName.trim() || "Customer",
           customer_phone: cleanPhone,
           quantity,
+          payment_method: paymentMethod,
           delivery_address: deliveryAddress.trim() || null,
-          // Default Belagavi coordinates when address is provided so map embed renders cleanly without paid API
           delivery_lat: deliveryAddress.trim() ? 15.8497 : null,
           delivery_lng: deliveryAddress.trim() ? 74.4977 : null,
         }),
@@ -162,6 +163,67 @@ export function OrderNowSheet({ open, onClose, product }: OrderNowSheetProps) {
             </span>
           </div>
 
+          {/* Payment Method: COD or Direct UPI QR */}
+          <fieldset className="space-y-2.5">
+            <legend className="text-sm font-bold text-[#2B1D14]">
+              {isKn ? "ಪಾವತಿ ವಿಧಾನ" : "Payment method"}
+            </legend>
+
+            <label
+              className={`flex cursor-pointer items-start gap-3 rounded-2xl border-2 p-3.5 transition ${
+                paymentMethod === "cod"
+                  ? "border-[#2C5E3B] bg-[#EEF6F0]"
+                  : "border-[#E5DACA] bg-white"
+              }`}
+            >
+              <input
+                type="radio"
+                name="order-payment-method"
+                checked={paymentMethod === "cod"}
+                onChange={() => setPaymentMethod("cod")}
+                className="mt-1"
+              />
+              <div>
+                <p className="flex items-center gap-1.5 text-sm font-bold text-[#2B1D14]">
+                  <Truck className="h-4 w-4 text-[#2C5E3B]" />
+                  {isKn ? "ಕ್ಯಾಶ್ ಆನ್ ಡೆಲಿವರಿ (COD)" : "Cash on Delivery (COD)"}
+                </p>
+                <p className="text-xs text-[#685547]">
+                  {isKn
+                    ? "ಉತ್ಪನ್ನ ಕೈಸೇರಿದಾಗ ಹಣ ಪಾವತಿಸಿ."
+                    : "Pay cash upon delivery. Verified by artisan/admin."}
+                </p>
+              </div>
+            </label>
+
+            <label
+              className={`flex cursor-pointer items-start gap-3 rounded-2xl border-2 p-3.5 transition ${
+                paymentMethod === "upi_qr"
+                  ? "border-[#1F3A5F] bg-[#EFF4FA]"
+                  : "border-[#E5DACA] bg-white"
+              }`}
+            >
+              <input
+                type="radio"
+                name="order-payment-method"
+                checked={paymentMethod === "upi_qr"}
+                onChange={() => setPaymentMethod("upi_qr")}
+                className="mt-1"
+              />
+              <div>
+                <p className="flex items-center gap-1.5 text-sm font-bold text-[#2B1D14]">
+                  <QrCode className="h-4 w-4 text-[#1F3A5F]" />
+                  {isKn ? "ನೇರ UPI QR ಪಾವತಿ (ಶೂನ್ಯ ಶುಲ್ಕ)" : "Pay via UPI QR (Zero Fees)"}
+                </p>
+                <p className="text-xs text-[#685547]">
+                  {isKn
+                    ? "ಮುಂದಿನ ಪುಟದಲ್ಲಿ QR ಸ್ಕ್ಯಾನ್ ಮಾಡಿ UTR ಸಂಖ್ಯೆ ನಮೂದಿಸಿ."
+                    : "Scan QR on the next screen with GPay/PhonePe/Paytm and submit your UTR."}
+                </p>
+              </div>
+            </label>
+          </fieldset>
+
           <div className="space-y-1">
             <label className="block text-sm font-bold text-[#2B1D14]">
               {isKn ? "ನಿಮ್ಮ ಹೆಸರು" : "Your name"}
@@ -198,9 +260,7 @@ export function OrderNowSheet({ open, onClose, product }: OrderNowSheetProps) {
               value={deliveryAddress}
               onChange={(e) => setDeliveryAddress(e.target.value)}
               rows={2}
-              placeholder={
-                isKn ? "ಉದಾ: ಟಿಳಕವಾಡಿ, ಬೆಳಗಾವಿ" : "e.g. Tilakwadi, Belagavi"
-              }
+              placeholder={isKn ? "ಉದಾ: ಟಿಳಕವಾಡಿ, ಬೆಳಗಾವಿ" : "e.g. Tilakwadi, Belagavi"}
               className="w-full rounded-2xl border border-[#E5DACA] bg-white p-3 text-sm text-[#2B1D14]"
             />
           </div>
@@ -215,9 +275,13 @@ export function OrderNowSheet({ open, onClose, product }: OrderNowSheetProps) {
               ? isKn
                 ? "ಆರ್ಡರ್ ಮಾಡಲಾಗುತ್ತಿದೆ..."
                 : "Placing order..."
-              : isKn
-                ? "ಆರ್ಡರ್ ದೃಢಪಡಿಸಿ"
-                : "Place Order"}
+              : paymentMethod === "upi_qr"
+                ? isKn
+                  ? "ಆರ್ಡರ್ ಮಾಡಿ & UPI QR ಪಡೆಯಿರಿ"
+                  : "Place Order & Pay via UPI QR"
+                : isKn
+                  ? "ಆರ್ಡರ್ ದೃಢಪಡಿಸಿ (COD)"
+                  : "Place Order (COD)"}
           </button>
         </form>
       </div>

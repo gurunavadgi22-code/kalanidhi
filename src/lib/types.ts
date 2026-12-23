@@ -10,6 +10,24 @@ export type OrderStatus =
   | "confirmed"
   | "shipped"
   | "out_for_delivery"
+  | "delivered"
+  | "cancelled";
+export type VerificationStatus = "pending" | "approved" | "rejected";
+export type OrderPaymentMethod = "cod" | "upi_qr" | "COD" | "ONLINE" | "online_upi";
+export type OrderPaymentStatus =
+  | "pending"
+  | "verification_pending"
+  | "paid"
+  | "failed"
+  | "PENDING"
+  | "PAID"
+  | "FAILED"
+  | "REFUNDED";
+export type DeliveryStatus =
+  | "packed"
+  | "dispatched"
+  | "in_transit"
+  | "out_for_delivery"
   | "delivered";
 export type ActivityRole = "artisan" | "buyer" | "admin";
 
@@ -35,6 +53,23 @@ export interface Order {
   delivery_lat: number | null;
   delivery_lng: number | null;
   likely_delivery_date: string | null;
+  // Payment fields (COD + Direct UPI QR)
+  payment_method?: OrderPaymentMethod;
+  payment_status?: OrderPaymentStatus;
+  payment_reference?: string | null;
+  upi_utr?: string | null;
+  paid_at?: string | null;
+  // Cancellation & 15% admin commission
+  cancellation_reason?: string | null;
+  cancelled_by?: string | null;
+  cancelled_at?: string | null;
+  admin_commission_amount?: number;
+  // Delivery tracking & free 4-digit OTP
+  delivery_partner?: string | null;
+  tracking_number?: string | null;
+  delivery_status?: DeliveryStatus;
+  delivery_otp?: string | null;
+  delivery_otp_verified?: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -76,6 +111,10 @@ export interface Artisan {
   experience: number;
   language_pref: LanguageCode;
   profile_photo_url: string;
+  /** Strictly server/admin only — NEVER expose raw id_proof_url on public endpoints */
+  id_proof_url?: string | null;
+  verification_status?: VerificationStatus;
+  verification_note?: string | null;
   created_at?: string;
 }
 

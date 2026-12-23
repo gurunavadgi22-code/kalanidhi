@@ -15,9 +15,11 @@ import {
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { getPagesText } from "@/lib/i18n/pages-strings";
+import { ArtisanVerificationCard } from "@/components/ArtisanVerificationCard";
 import type {
   Artisan,
   BulkEnquiryWithProduct,
+  DeliveryStatus,
   EnquiryWithProduct,
   LanguageCode,
   OrderStatus,
@@ -30,6 +32,15 @@ const ORDER_STATUSES: OrderStatus[] = [
   "placed",
   "confirmed",
   "shipped",
+  "out_for_delivery",
+  "delivered",
+  "cancelled",
+];
+
+const DELIVERY_STAGES: DeliveryStatus[] = [
+  "packed",
+  "dispatched",
+  "in_transit",
   "out_for_delivery",
   "delivered",
 ];
@@ -77,6 +88,73 @@ export function DashboardClient({
   const [orders, setOrders] = useState<OrderWithDetails[]>(initialOrders);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [updateError, setUpdateError] = useState("");
+  const [partnerDrafts, setPartnerDrafts] = useState<Record<string, string>>({});
+  const [trackingDrafts, setTrackingDrafts] = useState<Record<string, string>>({});
+  const [otpDrafts, setOtpDrafts] = useState<Record<string, string>>({});
+
+  const handleDeliveryUpdate = async (orderId: string, deliveryStatus: DeliveryStatus) => {
+    setUpdatingId(orderId);
+    setUpdateError("");
+    try {
+      const res = await fetch(`/api/orders/${orderId}/delivery`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          delivery_status: deliveryStatus,
+          delivery_partner: partnerDrafts[orderId],
+          tracking_number: trackingDrafts[orderId],
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { order?: OrderWithDetails; error?: string };
+      if (!res.ok || !data.order) {
+        setUpdateError(data.error || "Could not update delivery details.");
+        return;
+      }
+      setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, ...data.order } : o)));
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
+  const handleVerifyOtp = async (orderId: string) => {
+    setUpdatingId(orderId);
+    setUpdateError("");
+    try {
+      const res = await fetch(`/api/orders/${orderId}/delivery`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ verify_otp: otpDrafts[orderId] || "" }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { order?: OrderWithDetails; error?: string };
+      if (!res.ok || !data.order) {
+        setUpdateError(data.error || "Invalid delivery OTP.");
+        return;
+      }
+      setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, ...data.order } : o)));
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
+  const handlePaymentUpdate = async (orderId: string, nextStatus: "paid" | "failed") => {
+    setUpdatingId(orderId);
+    setUpdateError("");
+    try {
+      const res = await fetch(`/api/orders/${orderId}/payment`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ payment_status: nextStatus }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { order?: OrderWithDetails; error?: string };
+      if (!res.ok || !data.order) {
+        setUpdateError(data.error || "Could not update payment status.");
+        return;
+      }
+      setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, ...data.order } : o)));
+    } finally {
+      setUpdatingId(null);
+    }
+  };
 
   const handleOrderStatusUpdate = async (orderId: string, nextStatus: OrderStatus) => {
     setUpdatingId(orderId);
@@ -330,7 +408,15 @@ export function DashboardClient({
         </div>
       )}
 
-      {/* Incoming Buyer Orders (5-stage status updater) */}
+      {/* Artisan Identity Proof Upload Card (always visible for artisan accounts) */}
+      <ArtisanVerificationCard
+        artisanId={artisan?.id}
+        initialStatus={artisan?.verification_status || "not_submitted"}
+        initialNote={artisan?.verification_note || null}
+        hasIdProof={Boolean(artisan?.verification_status && artisan.verification_status !== "pending")}
+      />
+
+      {/* Incoming Buyer Orders (delivery, payment & OTP controls) */}
       <section className="space-y-4">
         <h2 className="font-display text-2xl font-bold text-[#2B1D14]">
           {isKn ? "ಬಂದಿರುವ ಆರ್ಡರ್‌ಗಳು" : "Incoming Orders"} ({orders.length})
@@ -348,59 +434,144 @@ export function DashboardClient({
                   ? ord.product.title_kn
                   : ord.product.title_en
                 : ord.product_id;
+              const pm = String(ord.payment_method || "cod").toLowerCase();
+              const ps = String(ord.payment_status || "pending").toLowerCase();
               return (
                 <div
                   key={ord.id}
-                  className="flex flex-col gap-4 rounded-3xl border border-[#E5DACA] bg-white p-5 shadow-sm lg:flex-row lg:items-center lg:justify-between"
+                  className="space-y-3 rounded-3xl border border-[#E5DACA] bg-white p-5 shadow-sm"
                 >
-                  <div className="space-y-1">
+                  <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Link
+                          href={`/orders/${ord.id}`}
+                          className="font-mono text-xs font-bold text-[#1F3A5F] hover:underline"
+                        >
+                          {ord.order_number}
+                        </Link>
+                        <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${statusPillClass(ord.status)}`}>
+                          {statusLabel(ord.status, lang)}
+                        </span>
+                        <span className="rounded-full border border-[#E5DACA] bg-[#FAF6F0] px-2.5 py-0.5 text-[11px] font-bold uppercase text-[#685547]">
+                          {pm === "upi_qr" ? "UPI QR" : "COD"} · {ps.replace(/_/g, " ")}
+                        </span>
+                      </div>
+                      <h3 className="text-lg font-bold text-[#2B1D14]">{title}</h3>
+                      <p className="text-xs text-[#685547]">
+                        {ord.customer_name} (+91 {ord.customer_phone}) ·{" "}
+                        {isKn ? "ಪ್ರಮಾಣ" : "Qty"}: {ord.quantity} ·{" "}
+                        <strong>₹{Number(ord.total_amount).toLocaleString("en-IN")}</strong>
+                        {ord.upi_utr ? ` · UTR: ${ord.upi_utr}` : ""}
+                      </p>
+                    </div>
+
                     <div className="flex flex-wrap items-center gap-2">
                       <Link
                         href={`/orders/${ord.id}`}
-                        className="font-mono text-xs font-bold text-[#1F3A5F] hover:underline"
+                        className="inline-flex min-h-10 items-center rounded-full border border-[#E5DACA] bg-[#FAF6F0] px-4 text-xs font-bold text-[#2B1D14]"
                       >
-                        {ord.order_number}
+                        {isKn ? "ಟ್ರ್ಯಾಕಿಂಗ್ ನೋಡಿ" : "View Tracking"}
                       </Link>
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${statusPillClass(ord.status)}`}
+                      {ps !== "paid" && ord.status !== "cancelled" && (
+                        <>
+                          <button
+                            type="button"
+                            disabled={updatingId === ord.id}
+                            onClick={() => void handlePaymentUpdate(ord.id, "paid")}
+                            className="inline-flex min-h-10 items-center rounded-full bg-[#2C5E3B] px-3.5 text-xs font-bold text-white disabled:opacity-50"
+                          >
+                            Mark Paid
+                          </button>
+                          <button
+                            type="button"
+                            disabled={updatingId === ord.id}
+                            onClick={() => void handlePaymentUpdate(ord.id, "failed")}
+                            className="inline-flex min-h-10 items-center rounded-full border border-red-200 bg-red-50 px-3 text-xs font-bold text-red-700 disabled:opacity-50"
+                          >
+                            Failed
+                          </button>
+                        </>
+                      )}
+                      <select
+                        aria-label="Update order status"
+                        value={ord.status}
+                        disabled={updatingId === ord.id}
+                        onChange={(e) =>
+                          void handleOrderStatusUpdate(ord.id, e.target.value as OrderStatus)
+                        }
+                        className="min-h-10 rounded-full border-2 border-[#1F3A5F] bg-white px-3.5 text-xs font-bold text-[#1F3A5F] disabled:opacity-50"
                       >
-                        {statusLabel(ord.status, lang)}
-                      </span>
+                        {ORDER_STATUSES.map((st) => (
+                          <option key={st} value={st}>
+                            {statusLabel(st, lang)}
+                          </option>
+                        ))}
+                      </select>
                     </div>
-                    <h3 className="text-lg font-bold text-[#2B1D14]">{title}</h3>
-                    <p className="text-xs text-[#685547]">
-                      {ord.customer_name} (+91 {ord.customer_phone}) ·{" "}
-                      {isKn ? "ಪ್ರಮಾಣ" : "Qty"}: {ord.quantity} ·{" "}
-                      <strong>₹{Number(ord.total_amount).toLocaleString("en-IN")}</strong>
-                    </p>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Link
-                      href={`/orders/${ord.id}`}
-                      className="inline-flex min-h-11 items-center rounded-full border border-[#E5DACA] bg-[#FAF6F0] px-4 text-xs font-bold text-[#2B1D14]"
-                    >
-                      {isKn ? "ಟ್ರ್ಯಾಕಿಂಗ್ ನೋಡಿ" : "View Tracking"}
-                    </Link>
-                    <label className="sr-only" htmlFor={`order-status-${ord.id}`}>
-                      Update status
-                    </label>
-                    <select
-                      id={`order-status-${ord.id}`}
-                      value={ord.status}
-                      disabled={updatingId === ord.id}
-                      onChange={(e) =>
-                        void handleOrderStatusUpdate(ord.id, e.target.value as OrderStatus)
-                      }
-                      className="min-h-11 rounded-full border-2 border-[#1F3A5F] bg-white px-4 text-xs font-bold text-[#1F3A5F] disabled:opacity-50"
-                    >
-                      {ORDER_STATUSES.map((st) => (
-                        <option key={st} value={st}>
-                          {statusLabel(st, lang)}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                  {ord.status !== "cancelled" && (
+                    <div className="grid grid-cols-1 gap-2 border-t border-[#F1E9DD] pt-3 sm:grid-cols-4">
+                      <input
+                        type="text"
+                        placeholder={ord.delivery_partner || "Delivery partner (e.g. India Post)"}
+                        value={partnerDrafts[ord.id] ?? ord.delivery_partner ?? ""}
+                        onChange={(e) => setPartnerDrafts((p) => ({ ...p, [ord.id]: e.target.value }))}
+                        className="min-h-10 rounded-xl border border-[#E5DACA] bg-[#FAF6F0] px-3 text-xs"
+                      />
+                      <input
+                        type="text"
+                        placeholder={ord.tracking_number || "Tracking number"}
+                        value={trackingDrafts[ord.id] ?? ord.tracking_number ?? ""}
+                        onChange={(e) => setTrackingDrafts((p) => ({ ...p, [ord.id]: e.target.value }))}
+                        className="min-h-10 rounded-xl border border-[#E5DACA] bg-[#FAF6F0] px-3 font-mono text-xs"
+                      />
+                      <select
+                        aria-label="Delivery stage"
+                        value={ord.delivery_status || "packed"}
+                        disabled={updatingId === ord.id}
+                        onChange={(e) =>
+                          void handleDeliveryUpdate(ord.id, e.target.value as DeliveryStatus)
+                        }
+                        className="min-h-10 rounded-xl border border-[#2C5E3B]/40 bg-white px-3 text-xs font-bold text-[#2C5E3B]"
+                      >
+                        {DELIVERY_STAGES.map((ds) => (
+                          <option key={ds} value={ds}>
+                            Delivery: {ds.replace(/_/g, " ")}
+                          </option>
+                        ))}
+                      </select>
+                      {ord.delivery_otp_verified ? (
+                        <span className="inline-flex min-h-10 items-center justify-center rounded-xl bg-[#2C5E3B]/15 px-3 text-xs font-bold text-[#2C5E3B]">
+                          OTP Verified ✓
+                        </span>
+                      ) : ord.delivery_otp ? (
+                        <div className="flex gap-1.5">
+                          <input
+                            type="text"
+                            maxLength={6}
+                            placeholder="4-digit OTP"
+                            value={otpDrafts[ord.id] || ""}
+                            onChange={(e) => setOtpDrafts((p) => ({ ...p, [ord.id]: e.target.value }))}
+                            className="min-h-10 w-full rounded-xl border border-[#E5DACA] bg-white px-2.5 font-mono text-xs"
+                          />
+                          <button
+                            type="button"
+                            disabled={updatingId === ord.id}
+                            onClick={() => void handleVerifyOtp(ord.id)}
+                            className="shrink-0 rounded-xl bg-[#1F3A5F] px-3 text-xs font-bold text-white"
+                          >
+                            Verify
+                          </button>
+                        </div>
+                      ) : (
+                        <span className="inline-flex min-h-10 items-center justify-center rounded-xl bg-[#FAF6F0] px-2 text-[11px] text-[#685547]">
+                          OTP generated on dispatch
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </div>
               );
             })}

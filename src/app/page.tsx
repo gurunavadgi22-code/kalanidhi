@@ -100,7 +100,8 @@ export default function HomePage() {
     flashMsg(d.wishlisted ? t.toastSavedWish : t.toastRemovedWish);
   };
 
-  const featuredProducts = products.slice(0, 8);
+  // Show all published products so displayed count always matches Explore All (N)
+  const featuredProducts = products;
 
   return (
     <div className="w-full">
@@ -236,7 +237,7 @@ export default function HomePage() {
               </p>
             </div>
             <Link href="/marketplace" className="inline-flex items-center gap-1.5 text-sm font-bold text-[#B85A3A] hover:underline">
-              {t.exploreAll} ({products.length}) <ArrowRight className="h-4 w-4" />
+              {t.exploreAll} ({featuredProducts.length}) <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
 

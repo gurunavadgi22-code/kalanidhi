@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Award, MapPin, Search, ShieldCheck } from "lucide-react";
+import { Award, Clock, MapPin, Search, ShieldCheck } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { getPagesText } from "@/lib/i18n/pages-strings";
 import type { Artisan } from "@/lib/types";
@@ -79,10 +79,17 @@ export default function ArtisansDirectoryPage() {
                 <div className="min-w-0">
                   <h2 className="truncate text-lg font-bold text-[#2B1D14]">{art.name}</h2>
                   <p className="truncate text-sm font-semibold text-[#B85A3A]">{art.craft}</p>
-                  <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-[#2C5E3B]/10 px-2.5 py-0.5 text-[11px] font-bold text-[#2C5E3B]">
-                    <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                    {t.pilotBadge}
-                  </span>
+                  {art.verification_status === "approved" ? (
+                    <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-[#2C5E3B]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#2C5E3B]">
+                      <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                      {lang === "kn-IN" ? "ಪರಿಶೀಲಿತ" : "Verified"}
+                    </span>
+                  ) : (
+                    <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">
+                      <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                      {lang === "kn-IN" ? "ಪರಿಶೀಲನೆ ಬಾಕಿ" : "Pending verification"}
+                    </span>
+                  )}
                 </div>
               </div>
               <div className="flex flex-wrap gap-3 text-xs text-[#685547]">

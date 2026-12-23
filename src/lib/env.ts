@@ -8,6 +8,12 @@ export function getServerEnv() {
     throw new Error("Server environment variables must never be accessed on the client.");
   }
 
+  const rawCommission = Number(process.env.ADMIN_COMMISSION_PERCENT ?? "15");
+  const adminCommissionPercent =
+    Number.isFinite(rawCommission) && rawCommission >= 0 && rawCommission <= 100
+      ? rawCommission
+      : 15;
+
   return {
     supabaseUrl: process.env.SUPABASE_URL?.trim() || "",
     supabaseServiceKey: process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() || "",
@@ -22,5 +28,8 @@ export function getServerEnv() {
     groqModel: process.env.GROQ_MODEL?.trim() || "llama-3.3-70b-versatile",
     cronSecret: process.env.CRON_SECRET?.trim() || "",
     adminPasscode: process.env.ADMIN_PASSCODE?.trim() || "kalanidhi-admin",
+    adminCommissionPercent,
+    upiId: process.env.UPI_ID?.trim() || "",
+    upiPayeeName: process.env.UPI_PAYEE_NAME?.trim() || "Kalaasetu",
   };
 }

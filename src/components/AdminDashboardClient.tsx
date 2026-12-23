@@ -18,7 +18,17 @@ import {
   Users,
 } from "lucide-react";
 
-type AdminTab = "orders" | "users" | "artisans" | "products" | "enquiries" | "activity";
+type AdminTab =
+  | "verifications"
+  | "payments"
+  | "cancellations"
+  | "deliveries"
+  | "orders"
+  | "users"
+  | "artisans"
+  | "products"
+  | "enquiries"
+  | "activity";
 
 interface AdminDashboardData {
   storeStatus: "connected" | "local-fallback";
@@ -33,8 +43,14 @@ interface AdminDashboardData {
       shipped: number;
       out_for_delivery: number;
       delivered: number;
+      cancelled?: number;
     };
     totalRevenue: number;
+    totalCommissionEarned?: number;
+    pendingVerifications?: number;
+    codCount?: number;
+    upiCount?: number;
+    pendingUpiCount?: number;
     totalEnquiries: number;
     singleEnquiries: number;
     bulkEnquiries: number;
@@ -62,6 +78,18 @@ interface AdminDashboardData {
     quantity: number;
     total_amount: number;
     status: string;
+    payment_method?: string;
+    payment_status?: string;
+    upi_utr?: string | null;
+    paid_at?: string | null;
+    cancellation_reason?: string | null;
+    cancelled_by?: string | null;
+    cancelled_at?: string | null;
+    admin_commission_amount?: number;
+    delivery_partner?: string | null;
+    tracking_number?: string | null;
+    delivery_status?: string;
+    delivery_otp_verified?: boolean;
     created_at: string;
   }>;
   artisans: Array<{
@@ -70,6 +98,9 @@ interface AdminDashboardData {
     phone: string;
     place: string;
     craft: string;
+    verification_status?: "pending" | "approved" | "rejected";
+    verification_note?: string | null;
+    id_proof_url?: string | null;
     created_at?: string;
   }>;
   products: Array<{
@@ -247,6 +278,77 @@ export function AdminDashboardClient({ initialAuthenticated }: { initialAuthenti
     setPage(1);
   };
 
+  const [actionBusyId, setActionBusyId] = useState<string | null>(null);
+  const [verifyNotes, setVerifyNotes] = useState<Record<string, string>>({});
+  const [previewProofUrl, setPreviewProofUrl] = useState<string | null>(null);
+  const [adminNotice, setAdminNotice] = useState("");
+
+  const handleArtisanVerify = async (artisanId: string, status: "approved" | "rejected") => {
+    setActionBusyId(artisanId);
+    setAdminNotice("");
+    try {
+      const res = await fetch(`/api/admin/verifications/${artisanId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          verification_status: status,
+          verification_note: verifyNotes[artisanId] || "",
+        }),
+      });
+      if (!res.ok) {
+        const d = (await res.json().catch(() => ({}))) as { error?: string };
+        setAdminNotice(d.error || "Could not update verification.");
+        return;
+      }
+      setAdminNotice(`Artisan marked as ${status}.`);
+      await fetchDashboard();
+    } finally {
+      setActionBusyId(null);
+    }
+  };
+
+  const handleAdminPayment = async (orderId: string, nextStatus: "paid" | "failed") => {
+    setActionBusyId(orderId);
+    setAdminNotice("");
+    try {
+      const res = await fetch(`/api/orders/${orderId}/payment`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ payment_status: nextStatus }),
+      });
+      if (!res.ok) {
+        const d = (await res.json().catch(() => ({}))) as { error?: string };
+        setAdminNotice(d.error || "Could not update payment status.");
+        return;
+      }
+      setAdminNotice(`Order payment marked ${nextStatus}.`);
+      await fetchDashboard();
+    } finally {
+      setActionBusyId(null);
+    }
+  };
+
+  const handleAdminDelivery = async (orderId: string, nextStage: string) => {
+    setActionBusyId(orderId);
+    setAdminNotice("");
+    try {
+      const res = await fetch(`/api/orders/${orderId}/delivery`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ delivery_status: nextStage }),
+      });
+      if (!res.ok) {
+        const d = (await res.json().catch(() => ({}))) as { error?: string };
+        setAdminNotice(d.error || "Could not update delivery stage.");
+        return;
+      }
+      setAdminNotice(`Delivery updated to ${nextStage.replace(/_/g, " ")}.`);
+      await fetchDashboard();
+    } finally {
+      setActionBusyId(null);
+    }
+  };
+
   if (!authenticated) {
     return (
       <section className="mx-auto max-w-md py-8">
@@ -313,18 +415,31 @@ export function AdminDashboardClient({ initialAuthenticated }: { initialAuthenti
       ? data?.orders || []
       : (data?.orders || []).filter((o) => o.status === orderStatusFilter);
 
+  const cancelledOrders = (data?.orders || []).filter((o) => o.status === "cancelled");
+  const pendingArtisans = (data?.artisans || []).filter(
+    (a) => (a.verification_status || "pending") === "pending"
+  );
+
   const totalRows =
-    activeTab === "orders"
-      ? filteredOrders.length
-      : activeTab === "users"
-        ? data?.users?.length || 0
-        : activeTab === "artisans"
-          ? data?.artisans.length || 0
-          : activeTab === "products"
-            ? data?.products.length || 0
-            : activeTab === "enquiries"
-              ? data?.enquiries.length || 0
-              : data?.activity.length || 0;
+    activeTab === "verifications"
+      ? data?.artisans.length || 0
+      : activeTab === "payments"
+        ? data?.orders?.length || 0
+        : activeTab === "cancellations"
+          ? cancelledOrders.length
+          : activeTab === "deliveries"
+            ? data?.orders?.length || 0
+            : activeTab === "orders"
+              ? filteredOrders.length
+              : activeTab === "users"
+                ? data?.users?.length || 0
+                : activeTab === "artisans"
+                  ? data?.artisans.length || 0
+                  : activeTab === "products"
+                    ? data?.products.length || 0
+                    : activeTab === "enquiries"
+                      ? data?.enquiries.length || 0
+                      : data?.activity.length || 0;
 
   const totalPages = Math.max(1, Math.ceil(totalRows / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -332,6 +447,10 @@ export function AdminDashboardClient({ initialAuthenticated }: { initialAuthenti
   const end = start + PAGE_SIZE;
 
   const tabs: Array<{ id: AdminTab; label: string; count: number }> = [
+    { id: "verifications", label: "Verifications", count: pendingArtisans.length },
+    { id: "payments", label: "Payments", count: data?.orders?.length || 0 },
+    { id: "cancellations", label: "Cancellations (15%)", count: cancelledOrders.length },
+    { id: "deliveries", label: "Deliveries", count: data?.orders?.length || 0 },
     { id: "orders", label: "Buyer–Artisan Orders", count: data?.orders?.length || 0 },
     { id: "users", label: "Registered Users", count: data?.users?.length || 0 },
     { id: "artisans", label: "Artisans", count: data?.artisans.length || 0 },
@@ -390,12 +509,51 @@ export function AdminDashboardClient({ initialAuthenticated }: { initialAuthenti
         </div>
       </header>
 
-      {(loadError || data?.error) && (
+      {(loadError || data?.error || adminNotice) && (
         <div
           role="alert"
-          className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700"
+          className={`rounded-2xl border p-4 text-sm font-semibold ${
+            adminNotice && !loadError && !data?.error
+              ? "border-[#2C5E3B]/30 bg-[#EEF6F0] text-[#1B3B28]"
+              : "border-red-200 bg-red-50 text-red-700"
+          }`}
         >
-          {loadError || `Database warning: ${data?.error}`}
+          {loadError || (data?.error ? `Database warning: ${data.error}` : adminNotice)}
+        </div>
+      )}
+
+      {previewProofUrl && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setPreviewProofUrl(null)}
+        >
+          <div className="max-h-[90vh] max-w-2xl overflow-auto rounded-3xl bg-white p-4 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <p className="text-sm font-bold text-[#2B1D14]">Private Artisan ID Proof (Admin Only)</p>
+              <div className="flex items-center gap-2">
+                {previewProofUrl.startsWith("https://") && (
+                  <a
+                    href={previewProofUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="rounded-full border border-[#1F3A5F] px-3 py-1 text-xs font-bold text-[#1F3A5F]"
+                  >
+                    Open in new tab
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setPreviewProofUrl(null)}
+                  className="rounded-full bg-[#B85A3A] px-3.5 py-1 text-xs font-bold text-white"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+            <img src={previewProofUrl} alt="Artisan ID Proof" className="max-h-[70vh] w-auto rounded-xl border border-[#E5DACA]" />
+          </div>
         </div>
       )}
 
@@ -488,6 +646,45 @@ export function AdminDashboardClient({ initialAuthenticated }: { initialAuthenti
             {loading && !data ? "…" : data?.stats.newRegistrationsToday ?? 0}
           </p>
           <p className="mt-0.5 text-[11px] font-medium text-[#685547]">IST calendar day</p>
+        </div>
+
+        <div className="rounded-3xl border border-[#2C5E3B]/30 bg-[#EEF6F0] p-4 shadow-sm">
+          <div className="flex items-center justify-between text-[#2C5E3B]">
+            <span className="text-xs font-bold">Commission Earned</span>
+            <IndianRupee className="h-4 w-4" aria-hidden="true" />
+          </div>
+          <p className="mt-2 text-2xl font-extrabold text-[#1B3B28]">
+            {loading && !data
+              ? "…"
+              : `₹${(data?.stats.totalCommissionEarned ?? 0).toLocaleString("en-IN")}`}
+          </p>
+          <p className="mt-0.5 text-[11px] font-medium text-[#4F6B57]">15% on cancelled orders</p>
+        </div>
+
+        <div className="rounded-3xl border border-amber-200 bg-amber-50 p-4 shadow-sm">
+          <div className="flex items-center justify-between text-amber-800">
+            <span className="text-xs font-bold">Pending Verifications</span>
+            <UserCheck className="h-4 w-4" aria-hidden="true" />
+          </div>
+          <p className="mt-2 text-2xl font-extrabold text-amber-900">
+            {loading && !data ? "…" : data?.stats.pendingVerifications ?? 0}
+          </p>
+          <p className="mt-0.5 text-[11px] font-medium text-amber-800">Awaiting admin review</p>
+        </div>
+
+        <div className="rounded-3xl border border-[#1F3A5F]/25 bg-[#EFF4FA] p-4 shadow-sm sm:col-span-2">
+          <div className="flex items-center justify-between text-[#1F3A5F]">
+            <span className="text-xs font-bold">COD vs UPI QR Payments</span>
+            <ShoppingCart className="h-4 w-4" aria-hidden="true" />
+          </div>
+          <p className="mt-2 text-xl font-extrabold text-[#1F3A5F]">
+            {loading && !data
+              ? "…"
+              : `${data?.stats.codCount ?? 0} COD · ${data?.stats.upiCount ?? 0} UPI QR`}
+          </p>
+          <p className="mt-0.5 text-[11px] font-medium text-[#4B6487]">
+            Pending UPI verification: {data?.stats.pendingUpiCount ?? 0}
+          </p>
         </div>
       </section>
 
@@ -786,6 +983,220 @@ export function AdminDashboardClient({ initialAuthenticated }: { initialAuthenti
                     </td>
                   </tr>
                 )}
+              </tbody>
+            </table>
+          ) : activeTab === "verifications" ? (
+            <table className="w-full min-w-[780px] text-left text-sm">
+              <thead className="border-b border-[#E5DACA] bg-[#FAF6F0] text-xs font-bold uppercase text-[#685547]">
+                <tr>
+                  <th className="px-4 py-3">Artisan</th>
+                  <th className="px-4 py-3">Phone & Place</th>
+                  <th className="px-4 py-3">ID Proof</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">Note & Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#EFE5D8]">
+                {(data?.artisans || []).slice(start, end).map((art) => (
+                  <tr key={art.id} className="even:bg-[#FAF6F0]/50">
+                    <td className="px-4 py-3 font-bold text-[#2B1D14]">
+                      {art.name}
+                      <p className="text-xs font-normal text-[#685547]">{art.craft}</p>
+                    </td>
+                    <td className="px-4 py-3 text-xs text-[#685547]">
+                      {art.phone} · {art.place}
+                    </td>
+                    <td className="px-4 py-3 text-xs">
+                      {art.id_proof_url ? (
+                        <div className="flex items-center gap-2">
+                          <img
+                            src={art.id_proof_url}
+                            alt={`${art.name} ID proof`}
+                            className="h-9 w-12 rounded border border-[#E5DACA] object-cover"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setPreviewProofUrl(art.id_proof_url || null)}
+                            className="rounded-full border border-[#1F3A5F] px-3 py-1 text-xs font-bold text-[#1F3A5F]"
+                          >
+                            View Proof
+                          </button>
+                        </div>
+                      ) : (
+                        <span className="text-[#9A897B]">Not uploaded</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-xs font-bold capitalize ${
+                          art.verification_status === "approved"
+                            ? "bg-[#2C5E3B]/15 text-[#2C5E3B]"
+                            : art.verification_status === "rejected"
+                              ? "bg-red-100 text-red-700"
+                              : "bg-amber-100 text-amber-800"
+                        }`}
+                      >
+                        {art.verification_status || "pending"}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <input
+                          type="text"
+                          placeholder="Optional note"
+                          value={verifyNotes[art.id] ?? art.verification_note ?? ""}
+                          onChange={(e) => setVerifyNotes((p) => ({ ...p, [art.id]: e.target.value }))}
+                          className="min-h-9 rounded-lg border border-[#E5DACA] bg-white px-2 text-xs"
+                        />
+                        <button
+                          type="button"
+                          disabled={actionBusyId === art.id}
+                          onClick={() => void handleArtisanVerify(art.id, "approved")}
+                          className="min-h-9 rounded-full bg-[#2C5E3B] px-3 text-xs font-bold text-white disabled:opacity-50"
+                        >
+                          Approve
+                        </button>
+                        <button
+                          type="button"
+                          disabled={actionBusyId === art.id}
+                          onClick={() => void handleArtisanVerify(art.id, "rejected")}
+                          className="min-h-9 rounded-full border border-red-200 bg-red-50 px-3 text-xs font-bold text-red-700 disabled:opacity-50"
+                        >
+                          Reject
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : activeTab === "payments" ? (
+            <table className="w-full min-w-[780px] text-left text-sm">
+              <thead className="border-b border-[#E5DACA] bg-[#FAF6F0] text-xs font-bold uppercase text-[#685547]">
+                <tr>
+                  <th className="px-4 py-3">Order #</th>
+                  <th className="px-4 py-3">Buyer</th>
+                  <th className="px-4 py-3">Method & UTR</th>
+                  <th className="px-4 py-3">Amount</th>
+                  <th className="px-4 py-3">Status & Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#EFE5D8]">
+                {(data?.orders || []).slice(start, end).map((ord) => (
+                  <tr key={ord.id} className="even:bg-[#FAF6F0]/50">
+                    <td className="px-4 py-3 font-mono text-xs font-bold text-[#1F3A5F]">{ord.order_number}</td>
+                    <td className="px-4 py-3 text-xs text-[#2B1D14]">{ord.customer_name} · {ord.customer_phone}</td>
+                    <td className="px-4 py-3 text-xs">
+                      <span className="font-bold uppercase">{ord.payment_method || "cod"}</span>
+                      {ord.upi_utr && <p className="font-mono text-[11px] text-[#685547]">UTR: {ord.upi_utr}</p>}
+                    </td>
+                    <td className="px-4 py-3 font-bold">₹{Number(ord.total_amount).toLocaleString("en-IN")}</td>
+                    <td className="px-4 py-3">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="rounded-full bg-[#FAF6F0] px-2.5 py-0.5 text-xs font-bold capitalize text-[#2B1D14] border border-[#E5DACA]">
+                          {(ord.payment_status || "pending").replace(/_/g, " ")}
+                        </span>
+                        {(ord.payment_status || "").toLowerCase() !== "paid" && (
+                          <>
+                            <button
+                              type="button"
+                              disabled={actionBusyId === ord.id}
+                              onClick={() => void handleAdminPayment(ord.id, "paid")}
+                              className="min-h-8 rounded-full bg-[#2C5E3B] px-3 text-xs font-bold text-white"
+                            >
+                              Mark Paid
+                            </button>
+                            <button
+                              type="button"
+                              disabled={actionBusyId === ord.id}
+                              onClick={() => void handleAdminPayment(ord.id, "failed")}
+                              className="min-h-8 rounded-full border border-red-200 bg-red-50 px-2.5 text-xs font-bold text-red-700"
+                            >
+                              Mark Failed
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : activeTab === "cancellations" ? (
+            <table className="w-full min-w-[740px] text-left text-sm">
+              <thead className="border-b border-[#E5DACA] bg-[#FAF6F0] text-xs font-bold uppercase text-[#685547]">
+                <tr>
+                  <th className="px-4 py-3">Order #</th>
+                  <th className="px-4 py-3">Product</th>
+                  <th className="px-4 py-3">Order Total</th>
+                  <th className="px-4 py-3">15% Commission</th>
+                  <th className="px-4 py-3">Cancelled By & Reason</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#EFE5D8]">
+                {cancelledOrders.slice(start, end).map((ord) => (
+                  <tr key={ord.id} className="even:bg-[#FAF6F0]/50">
+                    <td className="px-4 py-3 font-mono text-xs font-bold text-[#1F3A5F]">{ord.order_number}</td>
+                    <td className="px-4 py-3 text-xs font-semibold text-[#2B1D14]">{ord.product_title_en}</td>
+                    <td className="px-4 py-3 font-bold">₹{Number(ord.total_amount).toLocaleString("en-IN")}</td>
+                    <td className="px-4 py-3 font-extrabold text-[#2C5E3B]">
+                      ₹{Number(ord.admin_commission_amount || 0).toLocaleString("en-IN")}
+                    </td>
+                    <td className="px-4 py-3 text-xs text-[#685547]">
+                      <strong className="capitalize">{ord.cancelled_by || "user"}</strong> · {ord.cancellation_reason || "—"}
+                    </td>
+                  </tr>
+                ))}
+                {cancelledOrders.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="px-4 py-8 text-center text-[#685547]">
+                      No cancelled orders yet.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          ) : activeTab === "deliveries" ? (
+            <table className="w-full min-w-[780px] text-left text-sm">
+              <thead className="border-b border-[#E5DACA] bg-[#FAF6F0] text-xs font-bold uppercase text-[#685547]">
+                <tr>
+                  <th className="px-4 py-3">Order #</th>
+                  <th className="px-4 py-3">Partner & Tracking</th>
+                  <th className="px-4 py-3">OTP Verified</th>
+                  <th className="px-4 py-3">Delivery Stage</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#EFE5D8]">
+                {(data?.orders || []).slice(start, end).map((ord) => (
+                  <tr key={ord.id} className="even:bg-[#FAF6F0]/50">
+                    <td className="px-4 py-3 font-mono text-xs font-bold text-[#1F3A5F]">{ord.order_number}</td>
+                    <td className="px-4 py-3 text-xs text-[#2B1D14]">
+                      {ord.delivery_partner || "—"} · <span className="font-mono">{ord.tracking_number || "No tracking #"}</span>
+                    </td>
+                    <td className="px-4 py-3 text-xs">
+                      {ord.delivery_otp_verified ? (
+                        <span className="rounded-full bg-[#2C5E3B]/15 px-2.5 py-0.5 font-bold text-[#2C5E3B]">Verified ✓</span>
+                      ) : (
+                        <span className="text-[#9A897B]">Pending</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3">
+                      <select
+                        aria-label="Update delivery stage"
+                        value={ord.delivery_status || "packed"}
+                        disabled={actionBusyId === ord.id}
+                        onChange={(e) => void handleAdminDelivery(ord.id, e.target.value)}
+                        className="min-h-9 rounded-full border border-[#1F3A5F] bg-white px-3 text-xs font-bold text-[#1F3A5F]"
+                      >
+                        <option value="packed">Packed</option>
+                        <option value="dispatched">Dispatched</option>
+                        <option value="in_transit">In Transit</option>
+                        <option value="out_for_delivery">Out for Delivery</option>
+                        <option value="delivered">Delivered</option>
+                      </select>
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           ) : (

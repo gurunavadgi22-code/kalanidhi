@@ -12,16 +12,25 @@ import type {
   BulkEnquiryWithProduct,
   BulkUnit,
   Category,
+  DeliveryStatus,
   Enquiry,
   EnquiryStatus,
   EnquiryWithProduct,
   Order,
+  OrderPaymentMethod,
+  OrderPaymentStatus,
   OrderStatus,
   OrderWithDetails,
   Product,
   ProductWithArtisan,
   UserRole,
+  VerificationStatus,
 } from "@/lib/types";
+import {
+  CANCELLABLE_ORDER_STATUSES,
+  calculateCancellationCommission,
+  generateDeliveryOtp,
+} from "@/lib/commission";
 import {
   SEED_ARTISANS,
   SEED_BULK_ENQUIRIES,
@@ -120,9 +129,9 @@ export async function listArtisans(): Promise<Artisan[]> {
   const supabase = getSupabaseServerClient();
   if (supabase) {
     const { data, error } = await supabase.from("artisans").select("*").order("created_at", { ascending: false });
-    if (!error && data) return data as Artisan[];
+    if (!error && data) return (data as Artisan[]).map(stripPrivateArtisanFields);
   }
-  return readLocalDb().artisans;
+  return readLocalDb().artisans.map(stripPrivateArtisanFields);
 }
 
 export async function getArtisanById(id: string): Promise<{ artisan: Artisan | null; products: Product[] }> {
@@ -136,13 +145,13 @@ export async function getArtisanById(id: string): Promise<{ artisan: Artisan | n
         .eq("artisan_id", id)
         .eq("status", "published")
         .order("created_at", { ascending: false });
-      return { artisan: artisan as Artisan, products: (products || []) as Product[] };
+      return { artisan: stripPrivateArtisanFields(artisan as Artisan), products: (products || []) as Product[] };
     }
   }
   const db = readLocalDb();
   const artisan = db.artisans.find((a) => a.id === id) || null;
   const products = artisan ? db.products.filter((p) => p.artisan_id === artisan.id && p.status === "published") : [];
-  return { artisan, products };
+  return { artisan: artisan ? stripPrivateArtisanFields(artisan) : null, products };
 }
 
 export async function createArtisan(input: Omit<Artisan, "id" | "created_at">): Promise<Artisan> {
@@ -211,7 +220,7 @@ export async function listProducts(filters?: { category?: string; q?: string }):
     categories = db.categories;
   }
 
-  const artisanMap = new Map(artisans.map((a) => [a.id, a]));
+  const artisanMap = new Map(artisans.map((a) => [a.id, stripPrivateArtisanFields(a)]));
   const categoryMap = new Map(categories.map((c) => [c.id, c]));
 
   let enriched: ProductWithArtisan[] = products.map((p) => ({
@@ -256,7 +265,7 @@ export async function getProductById(id: string): Promise<ProductWithArtisan | n
       ]);
       return {
         ...(product as Product),
-        artisan: (artisan as Artisan) || undefined,
+        artisan: artisan ? stripPrivateArtisanFields(artisan as Artisan) : undefined,
         category_info: (category as Category) || undefined,
       };
     }
@@ -467,18 +476,109 @@ function defaultLikelyDeliveryDate(): string {
   return d.toISOString().slice(0, 10);
 }
 
+export function stripPrivateArtisanFields(artisan: Artisan): Artisan {
+  const raw = artisan as Artisan & { password_hash?: string | null };
+  const { id_proof_url: _hiddenProof, password_hash: _hiddenHash, ...safe } = raw;
+  void _hiddenProof;
+  void _hiddenHash;
+  return {
+    ...safe,
+    verification_status: safe.verification_status || "pending",
+  };
+}
+
+export async function updateArtisanIdProof(
+  artisanId: string,
+  idProofUrl: string
+): Promise<Artisan | null> {
+  const patch = {
+    id_proof_url: idProofUrl,
+    verification_status: "pending" as VerificationStatus,
+    verification_note: null as string | null,
+  };
+
+  const supabase = getSupabaseServerClient();
+  if (supabase) {
+    const { data, error } = await supabase
+      .from("artisans")
+      .update(patch)
+      .eq("id", artisanId)
+      .select()
+      .maybeSingle();
+    if (!error && data) {
+      await supabase
+        .from("artisan_profiles")
+        .update({ id_proof_url: idProofUrl, verification_status: "pending", verification_note: null })
+        .eq("legacy_artisan_id", artisanId)
+        .then(undefined, () => {});
+      return data as Artisan;
+    }
+  }
+
+  const db = readLocalDb();
+  const target = db.artisans.find((a) => a.id === artisanId);
+  if (!target) return null;
+  target.id_proof_url = idProofUrl;
+  target.verification_status = "pending";
+  target.verification_note = null;
+  writeLocalDb(db);
+  return target;
+}
+
+export async function updateArtisanVerification(
+  artisanId: string,
+  status: VerificationStatus,
+  note?: string | null
+): Promise<Artisan | null> {
+  const cleanNote = note?.trim() || null;
+  const supabase = getSupabaseServerClient();
+  if (supabase) {
+    const { data, error } = await supabase
+      .from("artisans")
+      .update({ verification_status: status, verification_note: cleanNote })
+      .eq("id", artisanId)
+      .select()
+      .maybeSingle();
+    if (!error && data) {
+      const mappedProfileStatus = status === "approved" ? "verified" : status;
+      await supabase
+        .from("artisan_profiles")
+        .update({ verification_status: mappedProfileStatus, verification_note: cleanNote })
+        .eq("legacy_artisan_id", artisanId)
+        .then(undefined, () => {});
+      return data as Artisan;
+    }
+  }
+
+  const db = readLocalDb();
+  const target = db.artisans.find((a) => a.id === artisanId);
+  if (!target) return null;
+  target.verification_status = status;
+  target.verification_note = cleanNote;
+  writeLocalDb(db);
+  return target;
+}
+
 function enrichOrderList(orders: Order[], products: Product[], artisans: Artisan[]): OrderWithDetails[] {
   const productMap = new Map(products.map((p) => [p.id, p]));
-  const artisanMap = new Map(artisans.map((a) => [a.id, a]));
-  return orders.map((o) => ({
-    ...o,
-    quantity: Number(o.quantity) || 1,
-    total_amount: Number(o.total_amount) || 0,
-    delivery_lat: o.delivery_lat !== null && o.delivery_lat !== undefined ? Number(o.delivery_lat) : null,
-    delivery_lng: o.delivery_lng !== null && o.delivery_lng !== undefined ? Number(o.delivery_lng) : null,
-    product: productMap.get(o.product_id),
-    artisan: artisanMap.get(o.artisan_id),
-  }));
+  const artisanMap = new Map(artisans.map((a) => [a.id, stripPrivateArtisanFields(a)]));
+  return orders.map((o) => {
+    const rawArt = artisanMap.get(o.artisan_id);
+    return {
+      ...o,
+      quantity: Number(o.quantity) || 1,
+      total_amount: Number(o.total_amount) || 0,
+      admin_commission_amount: Number(o.admin_commission_amount) || 0,
+      delivery_lat: o.delivery_lat !== null && o.delivery_lat !== undefined ? Number(o.delivery_lat) : null,
+      delivery_lng: o.delivery_lng !== null && o.delivery_lng !== undefined ? Number(o.delivery_lng) : null,
+      payment_method: (o.payment_method || "cod") as OrderPaymentMethod,
+      payment_status: (o.payment_status || "pending") as OrderPaymentStatus,
+      delivery_status: (o.delivery_status || "packed") as DeliveryStatus,
+      delivery_otp_verified: Boolean(o.delivery_otp_verified),
+      product: productMap.get(o.product_id),
+      artisan: rawArt ? stripPrivateArtisanFields(rawArt) : undefined,
+    };
+  });
 }
 
 export async function createOrder(input: {
@@ -489,6 +589,7 @@ export async function createOrder(input: {
   delivery_address?: string | null;
   delivery_lat?: number | null;
   delivery_lng?: number | null;
+  payment_method?: "cod" | "upi_qr";
 }): Promise<OrderWithDetails | null> {
   const product = await getProductById(input.product_id);
   if (!product) return null;
@@ -496,6 +597,7 @@ export async function createOrder(input: {
   const qty = Math.max(1, Math.round(Number(input.quantity) || 1));
   const unitPrice = Number(product.artisan_final_price ?? product.price_min) || 0;
   const now = new Date().toISOString();
+  const paymentMethod: OrderPaymentMethod = input.payment_method === "upi_qr" ? "upi_qr" : "cod";
 
   // Optional default Belagavi center coords only if explicitly passed; otherwise keep null
   const lat =
@@ -521,6 +623,11 @@ export async function createOrder(input: {
     delivery_lat: lat,
     delivery_lng: lng,
     likely_delivery_date: defaultLikelyDeliveryDate(),
+    payment_method: paymentMethod,
+    payment_status: "pending",
+    delivery_status: "packed",
+    delivery_otp_verified: false,
+    admin_commission_amount: 0,
     created_at: now,
     updated_at: now,
   };
@@ -534,15 +641,48 @@ export async function createOrder(input: {
         quantity: Number((data as Order).quantity) || qty,
         total_amount: Number((data as Order).total_amount) || record.total_amount,
         product,
-        artisan: product.artisan,
+        artisan: product.artisan ? stripPrivateArtisanFields(product.artisan) : undefined,
       };
+    }
+    // Retry with core columns if migration 008 columns are not yet applied in Supabase
+    if (error) {
+      const legacyRecord = {
+        id: record.id,
+        order_number: record.order_number,
+        product_id: record.product_id,
+        artisan_id: record.artisan_id,
+        customer_phone: record.customer_phone,
+        customer_name: record.customer_name,
+        quantity: record.quantity,
+        total_amount: record.total_amount,
+        status: record.status,
+        delivery_address: record.delivery_address,
+        delivery_lat: record.delivery_lat,
+        delivery_lng: record.delivery_lng,
+        likely_delivery_date: record.likely_delivery_date,
+        payment_method: paymentMethod === "upi_qr" ? "ONLINE" : "COD",
+        payment_status: "PENDING",
+        created_at: record.created_at,
+        updated_at: record.updated_at,
+      };
+      const retry = await supabase.from("orders").insert(legacyRecord).select().single();
+      if (!retry.error && retry.data) {
+        return {
+          ...(retry.data as Order),
+          payment_method: paymentMethod,
+          payment_status: "pending",
+          delivery_status: "packed",
+          product,
+          artisan: product.artisan ? stripPrivateArtisanFields(product.artisan) : undefined,
+        };
+      }
     }
   }
 
   const db = readLocalDb();
   db.orders.unshift(record);
   writeLocalDb(db);
-  return { ...record, product, artisan: product.artisan };
+  return { ...record, product, artisan: product.artisan ? stripPrivateArtisanFields(product.artisan) : undefined };
 }
 
 export async function getOrderById(id: string): Promise<OrderWithDetails | null> {
@@ -639,6 +779,234 @@ export async function updateOrderStatus(
   return target;
 }
 
+export async function cancelOrderWithCommission(
+  id: string,
+  params: { cancelledBy: string; reason: string }
+): Promise<{ order?: Order; error?: string }> {
+  const existing = await getOrderById(id);
+  if (!existing) return { error: "Order not found." };
+  if (existing.status === "cancelled") {
+    return { error: "Order is already cancelled." };
+  }
+  if (!CANCELLABLE_ORDER_STATUSES.has(existing.status)) {
+    return { error: "Order can only be cancelled before it is shipped." };
+  }
+
+  const { amount: commissionAmount } = calculateCancellationCommission(existing.total_amount);
+  const now = new Date().toISOString();
+  const patch = {
+    status: "cancelled" as OrderStatus,
+    cancellation_reason: params.reason.trim().slice(0, 300) || "Cancelled by user",
+    cancelled_by: params.cancelledBy,
+    cancelled_at: now,
+    admin_commission_amount: commissionAmount,
+    updated_at: now,
+  };
+
+  const supabase = getSupabaseServerClient();
+  if (supabase) {
+    const { data, error } = await supabase
+      .from("orders")
+      .update(patch)
+      .eq("id", id)
+      .select()
+      .maybeSingle();
+    if (!error && data) return { order: data as Order };
+    if (error) {
+      // Fallback if 008 columns missing: still record status + cancel_reason
+      const retry = await supabase
+        .from("orders")
+        .update({ status: "cancelled", cancel_reason: patch.cancellation_reason, updated_at: now })
+        .eq("id", id)
+        .select()
+        .maybeSingle();
+      if (!retry.error && retry.data) {
+        return { order: { ...(retry.data as Order), ...patch } };
+      }
+    }
+  }
+
+  const db = readLocalDb();
+  const target = db.orders.find((o) => o.id === id);
+  if (!target) return { error: "Order not found." };
+  Object.assign(target, patch);
+  writeLocalDb(db);
+  return { order: target };
+}
+
+export async function submitOrderUpiUtr(
+  id: string,
+  utr: string
+): Promise<{ order?: Order; error?: string }> {
+  const cleanUtr = utr.trim().slice(0, 64);
+  if (cleanUtr.length < 6) {
+    return { error: "Please enter a valid UPI UTR / transaction reference (min 6 characters)." };
+  }
+  const now = new Date().toISOString();
+  const patch = {
+    payment_method: "upi_qr" as OrderPaymentMethod,
+    payment_status: "verification_pending" as OrderPaymentStatus,
+    upi_utr: cleanUtr,
+    payment_reference: cleanUtr,
+    updated_at: now,
+  };
+
+  const supabase = getSupabaseServerClient();
+  if (supabase) {
+    const { data, error } = await supabase
+      .from("orders")
+      .update(patch)
+      .eq("id", id)
+      .select()
+      .maybeSingle();
+    if (!error && data) return { order: data as Order };
+  }
+
+  const db = readLocalDb();
+  const target = db.orders.find((o) => o.id === id);
+  if (!target) return { error: "Order not found." };
+  Object.assign(target, patch);
+  writeLocalDb(db);
+  return { order: target };
+}
+
+export async function updateOrderPaymentStatus(
+  id: string,
+  nextStatus: "pending" | "verification_pending" | "paid" | "failed",
+  reference?: string
+): Promise<Order | null> {
+  const now = new Date().toISOString();
+  const patch: Record<string, unknown> = {
+    payment_status: nextStatus,
+    updated_at: now,
+  };
+  if (nextStatus === "paid") patch.paid_at = now;
+  if (reference?.trim()) patch.payment_reference = reference.trim().slice(0, 64);
+
+  const supabase = getSupabaseServerClient();
+  if (supabase) {
+    const { data, error } = await supabase
+      .from("orders")
+      .update(patch)
+      .eq("id", id)
+      .select()
+      .maybeSingle();
+    if (!error && data) return data as Order;
+    // Fallback uppercase enum if migration 008 not applied yet
+    const upper =
+      nextStatus === "paid" ? "PAID" : nextStatus === "failed" ? "FAILED" : "PENDING";
+    const retry = await supabase
+      .from("orders")
+      .update({ payment_status: upper, updated_at: now })
+      .eq("id", id)
+      .select()
+      .maybeSingle();
+    if (!retry.error && retry.data) return retry.data as Order;
+  }
+
+  const db = readLocalDb();
+  const target = db.orders.find((o) => o.id === id);
+  if (!target) return null;
+  Object.assign(target, patch);
+  writeLocalDb(db);
+  return target;
+}
+
+export async function updateOrderDelivery(
+  id: string,
+  input: {
+    delivery_status: DeliveryStatus;
+    delivery_partner?: string;
+    tracking_number?: string;
+  }
+): Promise<Order | null> {
+  const existing = await getOrderById(id);
+  if (!existing) return null;
+
+  const now = new Date().toISOString();
+  const needsOtp =
+    !existing.delivery_otp &&
+    (input.delivery_status === "dispatched" ||
+      input.delivery_status === "in_transit" ||
+      input.delivery_status === "out_for_delivery");
+  const otp = existing.delivery_otp || (needsOtp ? generateDeliveryOtp() : null);
+
+  // Keep order main status synchronized with delivery stage
+  let mappedStatus: OrderStatus = existing.status;
+  if (input.delivery_status === "packed") mappedStatus = "confirmed";
+  else if (input.delivery_status === "dispatched" || input.delivery_status === "in_transit") mappedStatus = "shipped";
+  else if (input.delivery_status === "out_for_delivery") mappedStatus = "out_for_delivery";
+  else if (input.delivery_status === "delivered") mappedStatus = "delivered";
+
+  const patch: Record<string, unknown> = {
+    delivery_status: input.delivery_status,
+    status: mappedStatus,
+    updated_at: now,
+  };
+  if (input.delivery_partner !== undefined) patch.delivery_partner = input.delivery_partner.trim().slice(0, 80) || null;
+  if (input.tracking_number !== undefined) patch.tracking_number = input.tracking_number.trim().slice(0, 80) || null;
+  if (otp) patch.delivery_otp = otp;
+
+  const supabase = getSupabaseServerClient();
+  if (supabase) {
+    const { data, error } = await supabase
+      .from("orders")
+      .update(patch)
+      .eq("id", id)
+      .select()
+      .maybeSingle();
+    if (!error && data) return data as Order;
+  }
+
+  const db = readLocalDb();
+  const target = db.orders.find((o) => o.id === id);
+  if (!target) return null;
+  Object.assign(target, patch);
+  writeLocalDb(db);
+  return target;
+}
+
+export async function verifyOrderDeliveryOtp(
+  id: string,
+  enteredOtp: string
+): Promise<{ order?: Order; error?: string }> {
+  const existing = await getOrderById(id);
+  if (!existing) return { error: "Order not found." };
+  if (!existing.delivery_otp) {
+    return { error: "No delivery OTP has been generated for this order yet." };
+  }
+  const clean = enteredOtp.replace(/\D/g, "");
+  if (clean !== existing.delivery_otp) {
+    return { error: "Invalid delivery OTP. Please confirm the 4-digit code with the buyer." };
+  }
+
+  const now = new Date().toISOString();
+  const patch = {
+    delivery_otp_verified: true,
+    delivery_status: "delivered" as DeliveryStatus,
+    status: "delivered" as OrderStatus,
+    updated_at: now,
+  };
+
+  const supabase = getSupabaseServerClient();
+  if (supabase) {
+    const { data, error } = await supabase
+      .from("orders")
+      .update(patch)
+      .eq("id", id)
+      .select()
+      .maybeSingle();
+    if (!error && data) return { order: data as Order };
+  }
+
+  const db = readLocalDb();
+  const target = db.orders.find((o) => o.id === id);
+  if (!target) return { error: "Order not found." };
+  Object.assign(target, patch);
+  writeLocalDb(db);
+  return { order: target };
+}
+
 export async function listEnquiries(filters?: { buyer_phone?: string }): Promise<EnquiryWithProduct[]> {
   let enquiries: Enquiry[] = [];
   let products: Product[] = [];
@@ -666,7 +1034,7 @@ export async function listEnquiries(filters?: { buyer_phone?: string }): Promise
   }
 
   const productMap = new Map(products.map((p) => [p.id, p]));
-  const artisanMap = new Map(artisans.map((a) => [a.id, a]));
+  const artisanMap = new Map(artisans.map((a) => [a.id, stripPrivateArtisanFields(a)]));
 
   let enriched: EnquiryWithProduct[] = enquiries.map((e) => {
     const product = productMap.get(e.product_id);
@@ -753,7 +1121,7 @@ export async function listBulkEnquiries(filters?: { phone?: string }): Promise<B
   }
 
   const productMap = new Map(products.map((p) => [p.id, p]));
-  const artisanMap = new Map(artisans.map((a) => [a.id, a]));
+  const artisanMap = new Map(artisans.map((a) => [a.id, stripPrivateArtisanFields(a)]));
 
   let enriched: BulkEnquiryWithProduct[] = bulkEnquiries.map((b) => ({
     ...b,
@@ -902,8 +1270,14 @@ export interface AdminDashboardPayload {
       shipped: number;
       out_for_delivery: number;
       delivered: number;
+      cancelled: number;
     };
     totalRevenue: number;
+    totalCommissionEarned: number;
+    pendingVerifications: number;
+    codCount: number;
+    upiCount: number;
+    pendingUpiCount: number;
     totalEnquiries: number;
     singleEnquiries: number;
     bulkEnquiries: number;
@@ -931,6 +1305,18 @@ export interface AdminDashboardPayload {
     quantity: number;
     total_amount: number;
     status: string;
+    payment_method: string;
+    payment_status: string;
+    upi_utr: string | null;
+    paid_at: string | null;
+    cancellation_reason: string | null;
+    cancelled_by: string | null;
+    cancelled_at: string | null;
+    admin_commission_amount: number;
+    delivery_partner: string | null;
+    tracking_number: string | null;
+    delivery_status: string;
+    delivery_otp_verified: boolean;
     created_at: string;
   }>;
   artisans: Array<{
@@ -939,6 +1325,10 @@ export interface AdminDashboardPayload {
     phone: string;
     place: string;
     craft: string;
+    verification_status: VerificationStatus;
+    verification_note: string | null;
+    /** Only returned on cookie-protected admin API */
+    id_proof_url: string | null;
     created_at?: string;
   }>;
   products: Array<{
@@ -1018,13 +1408,13 @@ export async function getAdminDashboardData(): Promise<AdminDashboardPayload> {
   if (supabase) {
     storeStatus = "connected";
     const [aRes, pRes, eRes, bRes, lRes, uRes, oRes] = await Promise.all([
-      supabase.from("artisans").select("id,name,phone,place,craft,created_at", { count: "exact" }).order("created_at", { ascending: false }).limit(500),
+      supabase.from("artisans").select("*", { count: "exact" }).order("created_at", { ascending: false }).limit(500),
       supabase.from("products").select("id,artisan_id,title_en,title_kn,category,price_min,price_max,status,created_at", { count: "exact" }).order("created_at", { ascending: false }).limit(500),
       supabase.from("enquiries").select("id,product_id,buyer_phone,status,created_at", { count: "exact" }).order("created_at", { ascending: false }).limit(500),
       supabase.from("bulk_enquiries").select("id,product_id,buyer_phone,quantity,status,created_at", { count: "exact" }).order("created_at", { ascending: false }).limit(500),
       supabase.from("activity_log").select("id,phone,role,event_type,meta,created_at", { count: "exact" }).order("created_at", { ascending: false }).limit(500),
       supabase.from("users").select("id,phone,full_name,role,created_at", { count: "exact" }).order("created_at", { ascending: false }).limit(500),
-      supabase.from("orders").select("id,order_number,product_id,artisan_id,customer_phone,customer_name,quantity,total_amount,status,created_at", { count: "exact" }).order("created_at", { ascending: false }).limit(500),
+      supabase.from("orders").select("*", { count: "exact" }).order("created_at", { ascending: false }).limit(500),
     ]);
 
     const errors = [aRes.error, pRes.error, eRes.error, bRes.error, lRes.error, uRes.error, oRes.error]
@@ -1082,7 +1472,7 @@ export async function getAdminDashboardData(): Promise<AdminDashboardPayload> {
     totalActivity = activity.length;
   }
 
-  const artisanMap = new Map(artisans.map((a) => [a.id, a]));
+  const artisanMap = new Map(artisans.map((a) => [a.id, stripPrivateArtisanFields(a)]));
   const productMap = new Map(products.map((p) => [p.id, p]));
 
   const ordersByStatus = {
@@ -1091,8 +1481,13 @@ export async function getAdminDashboardData(): Promise<AdminDashboardPayload> {
     shipped: 0,
     out_for_delivery: 0,
     delivered: 0,
+    cancelled: 0,
   };
   let totalRevenue = 0;
+  let totalCommissionEarned = 0;
+  let codCount = 0;
+  let upiCount = 0;
+  let pendingUpiCount = 0;
 
   for (const ord of orders) {
     const st = ord.status as keyof typeof ordersByStatus;
@@ -1100,7 +1495,22 @@ export async function getAdminDashboardData(): Promise<AdminDashboardPayload> {
     if (["confirmed", "shipped", "out_for_delivery", "delivered"].includes(ord.status)) {
       totalRevenue += Number(ord.total_amount) || 0;
     }
+    if (ord.status === "cancelled") {
+      totalCommissionEarned += Number(ord.admin_commission_amount) || 0;
+    }
+    const pm = String(ord.payment_method || "cod").toLowerCase();
+    const ps = String(ord.payment_status || "pending").toLowerCase();
+    if (pm === "upi_qr" || pm === "online_upi" || pm === "online") {
+      upiCount += 1;
+      if (ps === "verification_pending" || ps === "pending") pendingUpiCount += 1;
+    } else {
+      codCount += 1;
+    }
   }
+
+  const pendingVerifications = artisans.filter(
+    (a) => (a.verification_status || "pending") === "pending"
+  ).length;
 
   const customerUserPhones = new Set(
     users.filter((u) => u.role === "customer").map((u) => u.phone.replace(/\D/g, "").slice(-10))
@@ -1151,6 +1561,11 @@ export async function getAdminDashboardData(): Promise<AdminDashboardPayload> {
       totalOrders: orders.length,
       ordersByStatus,
       totalRevenue,
+      totalCommissionEarned: Math.round(totalCommissionEarned * 100) / 100,
+      pendingVerifications,
+      codCount,
+      upiCount,
+      pendingUpiCount,
       totalEnquiries: singleCount + bulkCount,
       singleEnquiries: singleCount,
       bulkEnquiries: bulkCount,
@@ -1182,17 +1597,44 @@ export async function getAdminDashboardData(): Promise<AdminDashboardPayload> {
         quantity: Number(o.quantity) || 1,
         total_amount: Number(o.total_amount) || 0,
         status: o.status,
+        payment_method: String(o.payment_method || "cod").toLowerCase(),
+        payment_status: String(o.payment_status || "pending").toLowerCase(),
+        upi_utr: o.upi_utr || null,
+        paid_at: o.paid_at || null,
+        cancellation_reason: o.cancellation_reason || null,
+        cancelled_by: o.cancelled_by || null,
+        cancelled_at: o.cancelled_at || null,
+        admin_commission_amount: Number(o.admin_commission_amount) || 0,
+        delivery_partner: o.delivery_partner || null,
+        tracking_number: o.tracking_number || null,
+        delivery_status: o.delivery_status || "packed",
+        delivery_otp_verified: Boolean(o.delivery_otp_verified),
         created_at: o.created_at,
       };
     }),
-    artisans: artisans.map((a) => ({
-      id: a.id,
-      name: a.name,
-      phone: a.phone,
-      place: a.place,
-      craft: a.craft,
-      created_at: a.created_at,
-    })),
+    artisans: await Promise.all(
+      artisans.map(async (a) => {
+        let proofUrl: string | null = a.id_proof_url || null;
+        if (supabase && proofUrl && proofUrl.startsWith("supabase-storage://product-documents/")) {
+          const objectPath = proofUrl.replace("supabase-storage://product-documents/", "");
+          const signed = await supabase.storage
+            .from("product-documents")
+            .createSignedUrl(objectPath, 3600);
+          proofUrl = !signed.error && signed.data?.signedUrl ? signed.data.signedUrl : null;
+        }
+        return {
+          id: a.id,
+          name: a.name,
+          phone: a.phone,
+          place: a.place,
+          craft: a.craft,
+          verification_status: (a.verification_status || "pending") as VerificationStatus,
+          verification_note: a.verification_note || null,
+          id_proof_url: proofUrl,
+          created_at: a.created_at,
+        };
+      })
+    ),
     products: products.map((p) => {
       const bulkFriendly =
         p.id.includes("bulk") ||

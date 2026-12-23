@@ -3,7 +3,7 @@
 import { Suspense, use, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, CheckCircle2, MapPin, MessageCircle, Package, Send, ShoppingBag } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Clock, MapPin, MessageCircle, Package, Send, ShieldCheck, ShoppingBag } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { PriceBreakdownCard } from "@/components/PriceBreakdownCard";
 import { ReadAloudButton } from "@/components/ReadAloudButton";
@@ -16,9 +16,10 @@ import type { ProductWithArtisan } from "@/lib/types";
 
 function ProductDetailContent({ id }: { id: string }) {
   const searchParams = useSearchParams();
-  const { lang, copy, speak, userPhone } = useApp();
+  const { lang, copy, speak, userPhone, sessionUser } = useApp();
 
   const [product, setProduct] = useState<ProductWithArtisan | null>(null);
+  const [serverCanEditPrice, setServerCanEditPrice] = useState(false);
   const [loading, setLoading] = useState(true);
   const [showEnquiry, setShowEnquiry] = useState(searchParams.get("enquire") === "1");
   const [showBulkSheet, setShowBulkSheet] = useState(searchParams.get("bulk") === "1");
@@ -42,13 +43,14 @@ function ProductDetailContent({ id }: { id: string }) {
   }, [userPhone, buyerPhone]);
 
   useEffect(() => {
-    fetch(`/api/products/${id}`)
+    fetch(`/api/products/${id}`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
+      .then((d: { product?: ProductWithArtisan; can_edit_price?: boolean } | null) => {
         if (d?.product) setProduct(d.product);
+        setServerCanEditPrice(Boolean(d?.can_edit_price));
       })
       .finally(() => setLoading(false));
-  }, [id]);
+  }, [id, sessionUser?.role, sessionUser?.phone]);
 
   if (loading) {
     return <div className="aspect-[4/3] animate-pulse rounded-3xl bg-[#EAE0D2]" />;
@@ -68,6 +70,9 @@ function ProductDetailContent({ id }: { id: string }) {
   const title = lang === "kn-IN" ? product.title_kn : product.title_en;
   const description = lang === "kn-IN" ? product.description_kn : product.description_en;
   const artisanPhone = product.artisan?.phone || "9845011223";
+  // Strictly server-verified ownership; customers and logged-out visitors are always read-only.
+  const canEditPrice = serverCanEditPrice;
+  const isVerifiedArtisan = product.artisan?.verification_status === "approved";
 
   const whatsappText =
     lang === "kn-IN"
@@ -143,6 +148,7 @@ function ProductDetailContent({ id }: { id: string }) {
           />
 
           <PriceBreakdownCard
+            canEdit={canEditPrice}
             priceMin={product.price_min}
             priceMax={product.price_max}
             breakdown={product.price_breakdown}
@@ -171,7 +177,20 @@ function ProductDetailContent({ id }: { id: string }) {
               />
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-semibold text-[#685547]">{copy.product.artisanLabel}</p>
-                <p className="truncate text-base font-bold text-[#2B1D14]">{product.artisan.name}</p>
+                <p className="flex flex-wrap items-center gap-2 text-base font-bold text-[#2B1D14]">
+                  <span className="truncate">{product.artisan.name}</span>
+                  {isVerifiedArtisan ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#2C5E3B]/15 px-2 py-0.5 text-[11px] font-bold text-[#2C5E3B]">
+                      <ShieldCheck className="h-3.5 w-3.5" />
+                      {lang === "kn-IN" ? "ಪರಿಶೀಲಿತ" : "Verified"}
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">
+                      <Clock className="h-3.5 w-3.5" />
+                      {lang === "kn-IN" ? "ಪರಿಶೀಲನೆ ಬಾಕಿ" : "Pending verification"}
+                    </span>
+                  )}
+                </p>
                 <p className="flex items-center gap-1 text-xs text-[#685547]">
                   <MapPin className="h-3.5 w-3.5 shrink-0 text-[#B85A3A]" aria-hidden="true" />
                   <span className="truncate">{product.artisan.place}</span>

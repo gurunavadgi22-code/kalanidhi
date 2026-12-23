@@ -38,12 +38,20 @@ export function CraftCard({ product }: CraftCardProps) {
         </h3>
 
         {product.artisan && (
-          <p className="flex min-w-0 items-center gap-1.5 text-sm font-medium text-[#685547]">
-            <MapPin className="h-4 w-4 shrink-0 text-[#B85A3A]" aria-hidden="true" />
-            <span className="truncate">
-              {product.artisan.name} · {product.artisan.place}
-            </span>
-          </p>
+          <div className="flex min-w-0 items-center justify-between gap-2">
+            <p className="flex min-w-0 items-center gap-1.5 text-sm font-medium text-[#685547]">
+              <MapPin className="h-4 w-4 shrink-0 text-[#B85A3A]" aria-hidden="true" />
+              <span className="truncate">
+                {product.artisan.name} · {product.artisan.place}
+              </span>
+            </p>
+            {product.artisan.verification_status === "approved" && (
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#2C5E3B]/15 px-2 py-0.5 text-[11px] font-bold text-[#2C5E3B]">
+                <ShieldCheck className="h-3 w-3" aria-hidden="true" />
+                Verified
+              </span>
+            )}
+          </div>
         )}
 
         <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-2">

@@ -13,6 +13,7 @@ function getStageLabel(status: OrderStatus, isKn: boolean): string {
     shipped: { en: "Shipped", kn: "ಕಳುಹಿಸಲಾಗಿದೆ" },
     out_for_delivery: { en: "Out for delivery", kn: "ತಲುಪಿಸಲು ಹೊರಟಿದೆ" },
     delivered: { en: "Delivered", kn: "ತಲುಪಿಸಲಾಗಿದೆ" },
+    cancelled: { en: "Cancelled", kn: "ರದ್ದಾಗಿದೆ" },
   };
   return isKn ? map[status].kn : map[status].en;
 }

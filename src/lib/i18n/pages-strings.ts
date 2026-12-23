@@ -202,6 +202,7 @@ const PAGES_STRINGS: Record<LanguageCode, PagesLocale> = {
       shipped: "Shipped",
       out_for_delivery: "Out for delivery",
       delivered: "Delivered",
+      cancelled: "Cancelled",
     },
     dashboard: {
       customerBadge: "Customer Dashboard",
@@ -314,6 +315,7 @@ const PAGES_STRINGS: Record<LanguageCode, PagesLocale> = {
       shipped: "ಕಳುಹಿಸಲಾಗಿದೆ",
       out_for_delivery: "ತಲುಪಿಸಲು ಹೊರಟಿದೆ",
       delivered: "ತಲುಪಿಸಲಾಗಿದೆ",
+      cancelled: "ರದ್ದಾಗಿದೆ",
     },
     dashboard: {
       customerBadge: "ಖರೀದಿದಾರ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್",
@@ -426,6 +428,7 @@ const PAGES_STRINGS: Record<LanguageCode, PagesLocale> = {
       shipped: "भेजा गया",
       out_for_delivery: "डिलीवरी के लिए निकला",
       delivered: "डिलीवर हुआ",
+      cancelled: "रद्द",
     },
     dashboard: {
       customerBadge: "ग्राहक डैशबोर्ड",
@@ -538,6 +541,7 @@ const PAGES_STRINGS: Record<LanguageCode, PagesLocale> = {
       shipped: "पाठवला",
       out_for_delivery: "डिलिव्हरीसाठी निघाला",
       delivered: "पोहोचला",
+      cancelled: "रद्द",
     },
     dashboard: {
       customerBadge: "ग्राहक डॅशबोर्ड",

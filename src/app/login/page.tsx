@@ -17,12 +17,16 @@ export default function LoginPage() {
   const [showPass, setShowPass] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [error, setError] = useState("");
+  const [noPasswordSet, setNoPasswordSet] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
-    if (!identifier.trim() || !password) {
+    setNoPasswordSet(false);
+    const trimmedId = identifier.trim();
+    const trimmedPass = password.trim();
+    if (!trimmedId || !trimmedPass) {
       setError(t.missingFields);
       return;
     }
@@ -32,7 +36,7 @@ export default function LoginPage() {
       const res = await fetch("/api/v2/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ identifier: identifier.trim(), password, remember_me: rememberMe }),
+        body: JSON.stringify({ identifier: trimmedId, password: trimmedPass, remember_me: rememberMe }),
       });
       const data = (await res.json()) as {
         user?: {
@@ -42,9 +46,11 @@ export default function LoginPage() {
           preferred_language?: "kn-IN" | "en-IN" | "hi-IN" | "mr-IN";
           easy_mode?: boolean;
         };
+        code?: string;
         error?: string;
       };
       if (!res.ok || !data.user) {
+        if (data.code === "NO_PASSWORD_SET") setNoPasswordSet(true);
         setError(data.error || "Invalid credentials.");
         return;
       }
@@ -138,9 +144,17 @@ export default function LoginPage() {
           </div>
 
           {error && (
-            <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-semibold text-red-700">
-              {error}
-            </p>
+            <div role="alert" className="space-y-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-semibold text-red-700">
+              <p>{error}</p>
+              {noPasswordSet && (
+                <Link
+                  href={`/forgot-password?phone=${encodeURIComponent(identifier.replace(/\D/g, "").slice(-10))}`}
+                  className="inline-flex min-h-9 items-center rounded-full bg-[#1B3B28] px-3.5 text-xs font-bold text-white"
+                >
+                  Set / Reset Password →
+                </Link>
+              )}
+            </div>
           )}
 
           <button
@@ -169,8 +183,12 @@ export default function LoginPage() {
           </p>
           <p>
             Are you a village artisan?{" "}
+            <Link href="/artisan/login" className="font-bold text-[#2C5E3B] hover:underline">
+              Artisan Login
+            </Link>{" "}
+            ·{" "}
             <Link href="/artisan/register" className="font-bold text-[#2C5E3B] hover:underline">
-              Artisan Registration
+              Register
             </Link>
           </p>
         </div>

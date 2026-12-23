@@ -2,7 +2,7 @@
 
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
-import { Award, MapPin, MessageCircle, Share2, Sparkles } from "lucide-react";
+import { Award, Clock, MapPin, MessageCircle, Share2, ShieldCheck, Sparkles } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { CraftCard } from "@/components/CraftCard";
 import { ReadAloudButton } from "@/components/ReadAloudButton";
@@ -86,9 +86,26 @@ export default function ArtisanProfilePage({
             className="h-28 w-28 shrink-0 rounded-full border-4 border-[#F1E9DD] object-cover shadow"
           />
           <div className="min-w-0 flex-1 space-y-2">
-            <h1 className="font-display text-3xl font-bold text-[#2B1D14] sm:text-4xl">
-              {artisan.name}
-            </h1>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="font-display text-3xl font-bold text-[#2B1D14] sm:text-4xl">
+                {artisan.name}
+              </h1>
+              {artisan.verification_status === "approved" ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#2C5E3B]/15 px-3 py-1 text-xs font-bold text-[#2C5E3B]">
+                  <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                  {lang === "kn-IN" ? "ಪರಿಶೀಲಿತ ಕಲಾವಿದ" : "Verified Artisan"}
+                </span>
+              ) : artisan.verification_status === "rejected" ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-3 py-1 text-xs font-bold text-red-700">
+                  {lang === "kn-IN" ? "ಪರಿಶೀಲನೆ ತಿರಸ್ಕೃತ" : "Verification rejected"}
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">
+                  <Clock className="h-4 w-4" aria-hidden="true" />
+                  {lang === "kn-IN" ? "ಪರಿಶೀಲನೆ ಬಾಕಿ" : "Pending verification"}
+                </span>
+              )}
+            </div>
             <p className="text-lg font-bold text-[#B85A3A]">{artisan.craft}</p>
             <div className="flex flex-wrap gap-3 text-sm text-[#685547]">
               <span className="inline-flex items-center gap-1.5">

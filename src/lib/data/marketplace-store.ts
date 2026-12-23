@@ -168,6 +168,94 @@ export async function getV2StorageStatus(): Promise<{
 
 // ── PROFILES ──────────────────────────────────────────────────────────────
 
+export async function syncLegacyUserPasswordHash(
+  phone: string,
+  passwordHash: string
+): Promise<void> {
+  const digits = phone.replace(/\D/g, "").slice(-10);
+  if (digits.length < 10) return;
+  const supabase = getSupabaseServerClient();
+  if (!supabase) return;
+  try {
+    const { error } = await supabase
+      .from("users")
+      .update({ password_hash: passwordHash })
+      .eq("phone", digits);
+    if (error && !isMissingTableError(error)) {
+      console.warn("[auth] legacy users.password_hash sync skipped:", error.message);
+    }
+  } catch {
+    // Non-fatal if migration 009 has not been applied yet
+  }
+}
+
+export async function findAllProfilesByPhone(phone: string): Promise<ProfileRecord[]> {
+  const digits = phone.replace(/\D/g, "").slice(-10);
+  if (digits.length < 10) return [];
+  const supabase = getSupabaseServerClient();
+  if (supabase) {
+    const { data, error } = await supabase
+      .from("profiles")
+      .select("*")
+      .eq("phone", digits)
+      .order("created_at", { ascending: false })
+      .limit(20);
+    if (!error && Array.isArray(data)) return data as ProfileRecord[];
+  }
+  return readV2().profiles.filter((p) => p.phone.replace(/\D/g, "").slice(-10) === digits);
+}
+
+export async function findLegacyUserByPhone(
+  phone: string
+): Promise<{
+  id: string;
+  phone: string;
+  full_name: string;
+  role: AccountRole;
+  password_hash: string | null;
+} | null> {
+  const digits = phone.replace(/\D/g, "").slice(-10);
+  if (digits.length < 10) return null;
+  const supabase = getSupabaseServerClient();
+  if (supabase) {
+    let { data, error } = await supabase
+      .from("users")
+      .select("id,phone,full_name,role,password_hash")
+      .eq("phone", digits)
+      .order("created_at", { ascending: false })
+      .limit(1);
+    if (error && /password_hash/i.test(error.message || "")) {
+      const retry = await supabase
+        .from("users")
+        .select("id,phone,full_name,role")
+        .eq("phone", digits)
+        .order("created_at", { ascending: false })
+        .limit(1);
+      error = retry.error;
+      data = retry.data
+        ? retry.data.map((r) => ({ ...r, password_hash: null }))
+        : null;
+    }
+    if (!error && Array.isArray(data) && data.length > 0) {
+      const row = data[0] as {
+        id: string;
+        phone: string;
+        full_name?: string;
+        role?: string;
+        password_hash?: string | null;
+      };
+      return {
+        id: row.id,
+        phone: row.phone,
+        full_name: row.full_name || "Kalaasetu User",
+        role: row.role === "artisan" ? "artisan" : "customer",
+        password_hash: row.password_hash ?? null,
+      };
+    }
+  }
+  return null;
+}
+
 export async function createProfileRecord(input: {
   full_name: string;
   email: string | null;
@@ -176,13 +264,16 @@ export async function createProfileRecord(input: {
   role: AccountRole;
   preferred_language: LanguageCode;
   easy_mode?: boolean;
-}): Promise<{ profile: ProfileRecord | null; error?: string }> {
+  id?: string;
+}): Promise<{ profile: ProfileRecord | null; error?: string; code?: string }> {
   const now = new Date().toISOString();
+  const cleanPhone = input.phone.replace(/\D/g, "").slice(-10);
+  const cleanEmail = input.email ? input.email.trim().toLowerCase() : null;
   const record: ProfileRecord = {
-    id: randomUUID(),
-    full_name: input.full_name,
-    email: input.email ? input.email.toLowerCase() : null,
-    phone: input.phone,
+    id: input.id && isUuid(input.id) ? input.id : randomUUID(),
+    full_name: input.full_name.trim(),
+    email: cleanEmail,
+    phone: cleanPhone,
     password_hash: input.password_hash,
     role: input.role,
     preferred_language: input.preferred_language,
@@ -196,10 +287,49 @@ export async function createProfileRecord(input: {
 
   const supabase = getSupabaseServerClient();
   if (supabase) {
+    // Explicitly check duplicate phone/email because legacy backfilled tables may not have unique phone index
+    const { data: existingPhone } = await supabase
+      .from("profiles")
+      .select("id")
+      .eq("phone", cleanPhone)
+      .limit(1);
+    if (Array.isArray(existingPhone) && existingPhone.length > 0) {
+      return {
+        profile: null,
+        code: "PHONE_EXISTS",
+        error:
+          "This mobile number is already registered. Please log in or use 'Forgot / Set Password' to set a password.",
+      };
+    }
+    if (cleanEmail) {
+      const { data: existingEmail } = await supabase
+        .from("profiles")
+        .select("id")
+        .eq("email", cleanEmail)
+        .limit(1);
+      if (Array.isArray(existingEmail) && existingEmail.length > 0) {
+        return {
+          profile: null,
+          code: "EMAIL_EXISTS",
+          error: "This email address is already registered. Please log in or reset your password.",
+        };
+      }
+    }
+
     const { data, error } = await supabase.from("profiles").insert(record).select().single();
-    if (!error && data) return { profile: data as ProfileRecord };
+    if (!error && data) {
+      await syncLegacyUserPasswordHash(cleanPhone, input.password_hash);
+      return { profile: data as ProfileRecord };
+    }
     if (error?.code === "23505") {
-      return { profile: null, error: "An account with this email or mobile number already exists." };
+      const msg = (error.message || "").toLowerCase();
+      return {
+        profile: null,
+        code: msg.includes("email") ? "EMAIL_EXISTS" : "PHONE_EXISTS",
+        error: msg.includes("email")
+          ? "This email address is already registered. Please log in or reset your password."
+          : "This mobile number is already registered. Please log in or use 'Forgot / Set Password' to set a password.",
+      };
     }
     if (!isMissingTableError(error)) {
       return { profile: null, error: error?.message || "Could not create profile." };
@@ -207,12 +337,20 @@ export async function createProfileRecord(input: {
   }
 
   const v2 = readV2();
-  if (
-    v2.profiles.some(
-      (p) => p.phone === record.phone || (record.email && p.email === record.email)
-    )
-  ) {
-    return { profile: null, error: "An account with this email or mobile number already exists." };
+  if (v2.profiles.some((p) => p.phone === cleanPhone)) {
+    return {
+      profile: null,
+      code: "PHONE_EXISTS",
+      error:
+        "This mobile number is already registered. Please log in or use 'Forgot / Set Password' to set a password.",
+    };
+  }
+  if (cleanEmail && v2.profiles.some((p) => p.email === cleanEmail)) {
+    return {
+      profile: null,
+      code: "EMAIL_EXISTS",
+      error: "This email address is already registered. Please log in or reset your password.",
+    };
   }
   v2.profiles.unshift(record);
   writeV2(v2);
@@ -228,12 +366,54 @@ export async function findProfileByIdentifier(identifier: string): Promise<Profi
   if (supabase) {
     const col = isEmail ? "email" : "phone";
     const val = isEmail ? raw : digits;
-    const { data, error } = await supabase.from("profiles").select("*").eq(col, val).maybeSingle();
-    if (!error) return (data as ProfileRecord) || null;
+    if (val) {
+      // Use limit() instead of maybeSingle() so duplicate backfilled phones never cause PGRST116 errors
+      const { data, error } = await supabase
+        .from("profiles")
+        .select("*")
+        .eq(col, val)
+        .order("created_at", { ascending: false })
+        .limit(10);
+
+      if (!error && Array.isArray(data) && data.length > 0) {
+        const rows = data as ProfileRecord[];
+        // Prefer a row that already has a valid password_hash set
+        const withHash = rows.find((r) => Boolean(r.password_hash && r.password_hash.trim()));
+        return withHash || rows[0];
+      }
+
+      if (!error && !isEmail && digits.length === 10) {
+        // Fallback check on legacy public.users so old OTP-only accounts are recognized cleanly
+        const legacy = await findLegacyUserByPhone(digits);
+        if (legacy) {
+          return {
+            id: legacy.id,
+            full_name: legacy.full_name,
+            email: null,
+            phone: legacy.phone,
+            password_hash: legacy.password_hash || undefined,
+            role: legacy.role,
+            preferred_language: "kn-IN",
+            easy_mode: legacy.role === "artisan",
+            avatar_url: null,
+            email_verified: false,
+            is_active: true,
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          };
+        }
+        return null;
+      }
+
+      if (error && !isMissingTableError(error)) {
+        console.warn("[auth] profiles lookup error:", error.message);
+      }
+    }
   }
 
   const v2 = readV2();
-  return v2.profiles.find((p) => (isEmail ? p.email === raw : p.phone === digits)) || null;
+  const matches = v2.profiles.filter((p) => (isEmail ? p.email === raw : p.phone === digits));
+  return matches.find((p) => Boolean(p.password_hash && p.password_hash.trim())) || matches[0] || null;
 }
 
 export async function getProfileById(id: string): Promise<ProfileRecord | null> {

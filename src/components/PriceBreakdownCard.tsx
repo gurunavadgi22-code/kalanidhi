@@ -14,6 +14,8 @@ interface PriceBreakdownCardProps {
   materialCost?: number | null;
   labourHours?: number | null;
   artisanHourlyWage?: number | null;
+  /** Optional: only owning artisan or admin should see edit/save controls */
+  canEdit?: boolean;
   /** Optional: when provided, enables "Save to Product" & AI prediction context on /product/[id] */
   productId?: string;
   category?: string;
@@ -135,6 +137,7 @@ export function PriceBreakdownCard({
   materialCost,
   labourHours,
   artisanHourlyWage,
+  canEdit = false,
   productId,
   category,
   title,
@@ -356,7 +359,9 @@ export function PriceBreakdownCard({
               <span className="text-2xl font-bold text-[#2B1D14]">
                 ₹{displayFinal.toLocaleString("en-IN")}
               </span>
-              <span className="text-xs font-semibold text-[#685547]">({ui.finalTag})</span>
+              <span className="text-xs font-semibold text-[#685547]">
+                ({canEdit ? ui.finalTag : "Artisan's price"})
+              </span>
             </div>
           ) : (
             <span className="text-2xl font-bold text-[#2B1D14]">
@@ -364,17 +369,19 @@ export function PriceBreakdownCard({
             </span>
           )}
 
-          <button
-            type="button"
-            onClick={() => {
-              setEditing((v) => !v);
-              setNotice(null);
-            }}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[#B85A3A]/50 bg-white px-3.5 text-xs font-bold text-[#B85A3A] shadow-sm transition hover:bg-[#B85A3A] hover:text-white"
-          >
-            {editing ? <X className="h-3.5 w-3.5" /> : <Edit3 className="h-3.5 w-3.5" />}
-            <span>{editing ? ui.closeBtn : ui.editBtn}</span>
-          </button>
+          {canEdit && (
+            <button
+              type="button"
+              onClick={() => {
+                setEditing((v) => !v);
+                setNotice(null);
+              }}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[#B85A3A]/50 bg-white px-3.5 text-xs font-bold text-[#B85A3A] shadow-sm transition hover:bg-[#B85A3A] hover:text-white"
+            >
+              {editing ? <X className="h-3.5 w-3.5" /> : <Edit3 className="h-3.5 w-3.5" />}
+              <span>{editing ? ui.closeBtn : ui.editBtn}</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -438,8 +445,8 @@ export function PriceBreakdownCard({
         </div>
       </div>
 
-      {/* INLINE EDITABLE COST & AI PREDICTION PANEL */}
-      {editing && (
+      {/* INLINE EDITABLE COST & AI PREDICTION PANEL (artisan/admin only) */}
+      {canEdit && editing && (
         <div className="space-y-4 rounded-2xl border-2 border-[#B85A3A]/35 bg-white p-4">
           <p className="text-xs font-medium text-[#685547]">{ui.previewNote}</p>
 

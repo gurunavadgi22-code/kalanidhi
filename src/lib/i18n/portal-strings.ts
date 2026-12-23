@@ -216,7 +216,7 @@ const PORTAL_STRINGS: Record<LanguageCode, PortalLocale> = {
       prodEyebrow: "Live Marketplace Listings",
       prodTitle: "Featured Handmade Products",
       prodSubtitle:
-        "Real products straight from verified village artisans — transparent pricing, zero middlemen.",
+        "Real products straight from village artisans — transparent pricing, zero middlemen.",
       exploreAll: "Explore all",
       available: "Available",
       viewProduct: "View Product",
@@ -260,8 +260,8 @@ const PORTAL_STRINGS: Record<LanguageCode, PortalLocale> = {
       ],
       trustItems: [
         {
-          title: "Verified Artisan Workflows",
-          desc: "Artisan profiles go through administrator verification before displaying verified status.",
+          title: "Artisan Identity Verification",
+          desc: "Artisans upload ID proof (reviewed privately by admin). Only approved profiles display a Verified badge.",
         },
         {
           title: "Zero Fabricated Reviews",

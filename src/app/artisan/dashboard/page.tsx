@@ -14,11 +14,12 @@ import {
   Store,
 } from "lucide-react";
 import { ArtisanPortalLayout } from "@/components/ArtisanPortalNav";
+import { ArtisanVerificationCard } from "@/components/ArtisanVerificationCard";
 import { useApp } from "@/context/AppContext";
 import { getPortalText } from "@/lib/i18n/portal-strings";
 import { openKalaaAI } from "@/lib/utils/ai-events";
 import type { BulkOrderRequestExt, ExtendedOrder, InventoryRecord } from "@/lib/types-v2";
-import type { Product } from "@/lib/types";
+import type { Product, VerificationStatus } from "@/lib/types";
 
 export default function ArtisanDashboardPage() {
   const { sessionUser, lang } = useApp();
@@ -27,6 +28,12 @@ export default function ArtisanDashboardPage() {
   const [orders, setOrders] = useState<ExtendedOrder[]>([]);
   const [bulk, setBulk] = useState<BulkOrderRequestExt[]>([]);
   const [inventory, setInventory] = useState<InventoryRecord[]>([]);
+  const [artisanInfo, setArtisanInfo] = useState<{
+    id: string;
+    verification_status?: VerificationStatus | "not_submitted";
+    verification_note?: string | null;
+    has_id_proof?: boolean;
+  } | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -35,12 +42,14 @@ export default function ArtisanDashboardPage() {
       fetch("/api/v2/inventory").then((r) => r.json()),
       fetch("/api/v2/orders?scope=artisan").then((r) => (r.ok ? r.json() : { orders: [] })),
       fetch("/api/v2/bulk-requests?scope=all").then((r) => (r.ok ? r.json() : { requests: [] })),
+      fetch("/api/artisans/id-proof").then((r) => (r.ok ? r.json() : { artisan: null })),
     ])
-      .then(([pData, iData, oData, bData]) => {
+      .then(([pData, iData, oData, bData, aData]) => {
         setProducts(pData.products || []);
         setInventory(iData.inventory || []);
         setOrders(oData.orders || []);
         setBulk(bData.requests || []);
+        setArtisanInfo(aData?.artisan || null);
       })
       .finally(() => setLoading(false));
   }, []);
@@ -107,6 +116,14 @@ export default function ArtisanDashboardPage() {
           );
         })}
       </div>
+
+      {/* Artisan ID Proof Upload & Verification Status (always visible for artisan) */}
+      <ArtisanVerificationCard
+        artisanId={artisanInfo?.id}
+        initialStatus={artisanInfo?.verification_status || "not_submitted"}
+        initialNote={artisanInfo?.verification_note || null}
+        hasIdProof={Boolean(artisanInfo?.has_id_proof)}
+      />
 
       {/* Real Order Pipeline Chart + Inventory Alerts */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">

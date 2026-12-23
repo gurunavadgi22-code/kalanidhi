@@ -9,6 +9,7 @@ const ALLOWED_ORDER_STATUSES: OrderStatus[] = [
   "shipped",
   "out_for_delivery",
   "delivered",
+  "cancelled",
 ];
 
 export const dynamic = "force-dynamic";
@@ -31,7 +32,13 @@ export async function GET(
   if (!canAccessOrder(actor, order)) {
     return NextResponse.json({ error: "Forbidden: you do not have access to this order." }, { status: 403 });
   }
-  return NextResponse.json({ order });
+  const canSeeOtp =
+    actor.isAdminRole ||
+    actor.session?.role === "artisan" ||
+    order.delivery_status === "out_for_delivery" ||
+    order.delivery_status === "delivered";
+  const safeOrder = canSeeOtp ? order : { ...order, delivery_otp: null };
+  return NextResponse.json({ order: safeOrder });
 }
 
 export async function PATCH(

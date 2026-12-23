@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Camera, CheckCircle2, Loader2, Sparkles, Volume2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Camera, CheckCircle2, Loader2, Lock, Sparkles, Volume2 } from "lucide-react";
 import { ArtisanPortalLayout } from "@/components/ArtisanPortalNav";
 import { AudioRecorderButton } from "@/components/AudioRecorderButton";
 import { useApp } from "@/context/AppContext";
@@ -29,8 +29,24 @@ const CATEGORY_OPTIONS = [
 ];
 
 export default function EasyModeAddProductPage() {
-  const { lang, speak, artisanSessionId } = useApp();
+  const { lang, speak, artisanSessionId, sessionUser } = useApp();
   const isKn = lang === "kn-IN";
+
+  const [authChecked, setAuthChecked] = useState(false);
+  const [verifiedRole, setVerifiedRole] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch("/api/auth/me", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : { user: null }))
+      .then((d: { user?: { role?: string } | null }) => {
+        setVerifiedRole(d.user?.role || null);
+      })
+      .catch(() => setVerifiedRole(null))
+      .finally(() => setAuthChecked(true));
+  }, [sessionUser?.role, sessionUser?.phone]);
+
+  const effectiveRole = verifiedRole ?? sessionUser?.role ?? null;
+  const isAuthorizedArtisan = effectiveRole === "artisan" || effectiveRole === "admin";
 
   const [step, setStep] = useState(0);
   const [imagePreview, setImagePreview] = useState("/images/products/indigo-saree.jpg");
@@ -233,6 +249,53 @@ export default function EasyModeAddProductPage() {
       setBusy(false);
     }
   };
+
+  if (!authChecked) {
+    return (
+      <ArtisanPortalLayout title="Easy Mode · Add Product" subtitle="Checking access...">
+        <div className="py-12 text-center">
+          <Loader2 className="mx-auto h-8 w-8 animate-spin text-[#1B3B28]" />
+        </div>
+      </ArtisanPortalLayout>
+    );
+  }
+
+  if (!isAuthorizedArtisan) {
+    return (
+      <ArtisanPortalLayout
+        title="Artisan login required"
+        subtitle="Only artisans can add products or edit cost and pricing."
+      >
+        <div className="mx-auto max-w-lg space-y-4 rounded-3xl border border-[#E5DACA] bg-white p-8 text-center shadow-sm">
+          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#F5E7E0] text-[#B85A3A]">
+            <Lock className="h-7 w-7" aria-hidden="true" />
+          </span>
+          <h2 className="font-display text-2xl font-bold text-[#2B1D14]">
+            {isKn ? "ಕಲಾವಿದರ ಲಾಗಿನ್ ಅಗತ್ಯವಿದೆ" : "Artisan login required"}
+          </h2>
+          <p className="text-sm text-[#685547]">
+            {effectiveRole === "customer"
+              ? "Cost prediction and final price editing are available only to logged-in artisans. Your current account is a customer account."
+              : "Please log in as an artisan to access AI cost prediction and product pricing."}
+          </p>
+          <div className="flex flex-wrap justify-center gap-3">
+            <Link
+              href="/artisan/login"
+              className="inline-flex min-h-12 items-center rounded-full bg-[#1B3B28] px-6 text-sm font-bold text-white"
+            >
+              Artisan Login
+            </Link>
+            <Link
+              href="/join"
+              className="inline-flex min-h-12 items-center rounded-full border border-[#E5DACA] bg-[#FAF6F0] px-6 text-sm font-bold text-[#2B1D14]"
+            >
+              Join as Artisan
+            </Link>
+          </div>
+        </div>
+      </ArtisanPortalLayout>
+    );
+  }
 
   return (
     <ArtisanPortalLayout

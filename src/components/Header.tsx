@@ -210,14 +210,21 @@ export function Header() {
             <div className="hidden items-center gap-1.5 lg:flex">
               <Link
                 href="/login"
-                className="inline-flex min-h-10 items-center gap-1 rounded-full border border-[#E5DACA] bg-white px-3.5 text-xs font-bold text-[#2B1D14] hover:border-[#B85A3A]"
+                className="inline-flex min-h-10 items-center gap-1 rounded-full border border-[#E5DACA] bg-white px-3 text-xs font-bold text-[#2B1D14] hover:border-[#B85A3A]"
               >
                 <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{t.customerLogin}</span>
               </Link>
               <Link
+                href="/artisan/login"
+                className="inline-flex min-h-10 items-center gap-1 rounded-full border border-[#1B3B28]/40 bg-[#EEF5EF] px-3 text-xs font-bold text-[#1B3B28] transition hover:bg-[#1B3B28] hover:text-white"
+              >
+                <Store className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Artisan Login</span>
+              </Link>
+              <Link
                 href="/artisan/register"
-                className="inline-flex min-h-10 items-center gap-1 rounded-full bg-[#B85A3A] px-3.5 text-xs font-bold text-white transition hover:bg-[#974327]"
+                className="inline-flex min-h-10 items-center gap-1 rounded-full bg-[#B85A3A] px-3 text-xs font-bold text-white transition hover:bg-[#974327]"
               >
                 <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{t.joinArtisan}</span>

@@ -176,7 +176,7 @@ export default function SignupPage() {
                 inputMode="numeric"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                placeholder="9845011223"
+                placeholder="10-digit mobile number"
                 className="min-h-12 w-full rounded-2xl border-2 border-[#E5DACA] bg-[#FAF6F0] px-4 text-base"
               />
               {!phoneCheck.ok && <p className="mt-1 text-xs font-semibold text-red-700">{phoneCheck.error}</p>}

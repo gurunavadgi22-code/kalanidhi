@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { resolveActor } from "@/lib/authz";
 import { getServerEnv } from "@/lib/env";
 import { checkGroqBudget } from "@/lib/ai/rate-limit";
 import { roundToNearest10 } from "@/lib/ai/pricing";
@@ -8,11 +9,20 @@ export const maxDuration = 60;
 /**
  * Computes artisan cost price (material + labour + packaging + transport)
  * and suggests a fair price band.
+ * SECURITY: Artisan or admin role only (returns 403 for customers / logged-out users).
  * Primary: Groq (if configured & within free-tier budget) or Gemini (if configured).
  * Fallback: transparent smart formula using editable margin %.
  */
 export async function POST(req: Request) {
   try {
+    const actor = await resolveActor();
+    if (!actor.isAdminRole && actor.session?.role !== "artisan") {
+      return NextResponse.json(
+        { error: "Forbidden: artisan login required to use AI cost prediction." },
+        { status: 403 }
+      );
+    }
+
     const body = (await req.json().catch(() => ({}))) as {
       material_cost?: number;
       labour_hours?: number;

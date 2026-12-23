@@ -12,7 +12,12 @@ export async function GET(
   if (!product) {
     return NextResponse.json({ error: "Product not found" }, { status: 404 });
   }
-  return NextResponse.json({ product });
+  const actor = await resolveActor();
+  const canEditPrice = Boolean(
+    actor.isAdminRole ||
+      (actor.session?.role === "artisan" && canAccessArtisanRecord(actor, product.artisan_id))
+  );
+  return NextResponse.json({ product, can_edit_price: canEditPrice });
 }
 
 export async function PATCH(
@@ -23,8 +28,15 @@ export async function PATCH(
     const actor = await resolveActor();
     if (!actor.session && !actor.isAdmin) {
       return NextResponse.json(
-        { error: "Please log in as the owning artisan or admin to save price changes." },
-        { status: 401 }
+        { error: "Forbidden: artisan login required to update product pricing." },
+        { status: 403 }
+      );
+    }
+
+    if (!actor.isAdminRole && actor.session?.role !== "artisan") {
+      return NextResponse.json(
+        { error: "Forbidden: only artisans can edit product cost and pricing." },
+        { status: 403 }
       );
     }
 
@@ -36,7 +48,7 @@ export async function PATCH(
 
     if (!actor.isAdminRole && !canAccessArtisanRecord(actor, existing.artisan_id)) {
       return NextResponse.json(
-        { error: "Forbidden: only the product's artisan or admin can save changes." },
+        { error: "Forbidden: only the product's owning artisan or admin can save changes." },
         { status: 403 }
       );
     }
@@ -62,7 +74,9 @@ export async function PATCH(
     };
 
     const priceMin =
-      body.price_min !== undefined ? Math.max(10, Math.round(Number(body.price_min) || existing.price_min)) : undefined;
+      body.price_min !== undefined
+        ? Math.max(10, Math.round(Number(body.price_min) || existing.price_min))
+        : undefined;
     const priceMax =
       body.price_max !== undefined
         ? Math.max(priceMin ?? existing.price_min, Math.round(Number(body.price_max) || existing.price_max))

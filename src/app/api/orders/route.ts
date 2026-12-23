@@ -41,6 +41,7 @@ export async function POST(req: Request) {
       delivery_address?: string | null;
       delivery_lat?: number | null;
       delivery_lng?: number | null;
+      payment_method?: "cod" | "upi_qr";
     };
 
     if (!body.product_id) {
@@ -61,6 +62,7 @@ export async function POST(req: Request) {
       delivery_address: body.delivery_address || null,
       delivery_lat: body.delivery_lat ?? null,
       delivery_lng: body.delivery_lng ?? null,
+      payment_method: body.payment_method === "upi_qr" ? "upi_qr" : "cod",
     });
 
     if (!order) {

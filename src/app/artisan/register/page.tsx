@@ -193,7 +193,7 @@ export default function ArtisanRegisterPage() {
               inputMode="numeric"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              placeholder="9845011223"
+              placeholder="10-digit mobile number"
               className="min-h-12 w-full rounded-xl border-2 border-[#E5DACA] bg-[#FAF6F0] px-3.5 text-base"
             />
           </label>
